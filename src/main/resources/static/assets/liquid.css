@@ -1,0 +1,17 @@
+/* Neutral glass surfaces: contrast comes from shape and light, not a color per feature. */
+.sidebar .nav-item[data-view]>span{color:#e2e9ed;background:radial-gradient(ellipse at 22% 0%,#ffffff35,transparent 65%),linear-gradient(155deg,#cddce027,#9aaeb510 48%,#d8e3e01c);border:1px solid #e4eeed47;border-radius:14px;box-shadow:inset 0 1px 1px #ffffff70,inset 1px 0 1px #ffffff16,inset 0 -1px 1px #ffffff10,0 4px 10px #020b182e;backdrop-filter:blur(18px) saturate(105%);-webkit-backdrop-filter:blur(18px) saturate(105%)}
+.sidebar .nav-item>span::after{inset:2px 4px auto;height:15px;border-radius:12px 12px 18px 18px;background:linear-gradient(170deg,#ffffff36,#ffffff00 85%);opacity:.8}
+.sidebar .nav-item .icon{width:23px;height:23px;stroke-width:1.55;filter:drop-shadow(0 1px 1px #00000025)}
+.sidebar .nav-item.active{background:linear-gradient(110deg,#e8f0ef12,#c9d9d608);border-color:#dde9e62b;box-shadow:inset 2px 0 0 #b5cdc4;color:#f1f6f4}
+.sidebar .nav-item.active>span{color:#f2f6f5;border-color:#eef8f58a;box-shadow:inset 0 1px 1px #ffffffa1,inset 0 -1px 1px #ffffff29,0 4px 15px #00000028}
+.sidebar .nav-item:hover>span{border-color:#f2f8f690;transform:translateY(-1px);box-shadow:inset 0 1px 1px #ffffffb3,0 6px 14px #00000029}
+.stat-symbol,.income-stat .stat-symbol,.expense-stat .stat-symbol,.expense-icon,.income-icon,.goal-icon,.insight-icon,.chat-emblem{position:relative;isolation:isolate;display:grid;place-items:center;color:#5c737b;background:radial-gradient(ellipse at 18% 0%,#ffffffdd,transparent 70%),linear-gradient(145deg,#e6edf17a,#b8c8ce24);border:1px solid #d0dddfb3;border-radius:12px;box-shadow:inset 0 1px 1px #ffffff,inset 0 -1px 1px #bdcdd54d,0 3px 8px #25414f08;backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}
+.stat-symbol .icon,.expense-icon .icon,.income-icon .icon,.goal-icon .icon,.insight-icon .icon,.chat-emblem .icon{width:21px;height:21px;stroke-width:1.55;filter:drop-shadow(0 1px 0 #ffffff80)}
+.featured .stat-symbol,.insight-card .insight-icon{color:#e7f1ef;background:radial-gradient(ellipse at 18% 0%,#ffffff33,transparent 70%),linear-gradient(145deg,#e4ece923,#b7d7d10d);border-color:#d4e8e24d;box-shadow:inset 0 1px 1px #ffffff66,inset 0 -1px 1px #ffffff0d,0 3px 9px #0000000f}
+.featured .stat-symbol .icon,.insight-card .insight-icon .icon{filter:drop-shadow(0 1px 1px #00000020)}
+.goal-icon{width:39px;height:39px}.chat-emblem{width:42px;height:42px;flex-shrink:0}.chat-emblem .icon{width:24px;height:24px}.brand img,.mobile-brand img{filter:drop-shadow(0 2px 3px #00000014)}
+.mini-dots .pending,.mini-calendar-key>span{background:#b59b70}.mini-dots .paid,.mini-calendar-key>i{background:#668f81}.mini-dots .income,.mini-calendar-key>b{background:#7d98ac}
+@supports not (backdrop-filter:blur(1px)){.sidebar .nav-item[data-view]>span{background:#354552;border-color:#8faaaeb3}.stat-symbol,.expense-icon,.income-icon,.goal-icon,.chat-emblem{background:#edf2f3}}
+@media(max-width:950px){.sidebar .nav-item[data-view]>span{border-radius:11px}.sidebar .nav-item .icon{width:21px;height:21px}}
+@media(max-width:680px){.sidebar .nav-item.active{box-shadow:inset 0 -2px 0 #b5cdc4}.sidebar .nav-item[data-view]>span{border-radius:12px}.chat-emblem{width:33px;height:33px}.chat-emblem .icon{width:20px;height:20px}}
+@media(prefers-reduced-motion:reduce){.sidebar .nav-item:hover>span{transform:none}.sidebar .nav-item>span{transition:none}}

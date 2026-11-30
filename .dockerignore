@@ -1,0 +1,6 @@
+.env
+target
+.git
+node_modules
+.smart-wallet-launch.json
+paper

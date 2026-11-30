@@ -1,0 +1,17 @@
+target/
+.env
+.idea/
+*.iml
+*.log
+node_modules/
+.smart-wallet-launch.json
+.env.*
+!.env.example
+*.lnk
+*.jks
+*.p12
+*.pem
+*.key
+*.sql.gz
+*.dump
+backups/

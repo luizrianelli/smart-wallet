@@ -1,0 +1,13 @@
+package br.com.smartwallet;
+
+import jakarta.persistence.*;
+import java.math.BigDecimal;
+
+@Entity @Table(name="usuarios")
+public class Usuario {
+    @Id @GeneratedValue(strategy=GenerationType.IDENTITY) public Long id;
+    @Column(nullable=false, length=100) public String nome;
+    @Column(nullable=false, unique=true, length=254) public String email;
+    @Column(nullable=false, length=100) public String senhaHash;
+    @Column(nullable=false, precision=15, scale=2) public BigDecimal saldoInicial=BigDecimal.ZERO;
+}

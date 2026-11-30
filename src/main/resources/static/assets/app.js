@@ -1,0 +1,487 @@
+const $ = id => document.getElementById(id);
+const money = value => new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(Number(value) || 0);
+const decimalDisplay = new Intl.NumberFormat('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2});
+function currencyParts(value) {
+  let raw=value.trim().replace(/^R\$\s*/,'').replace(/\s/g,'');
+  if(!raw)return null;
+  let negative=false;if(raw.startsWith('-')){negative=true;raw=raw.slice(1);}else if(raw.startsWith('+'))raw=raw.slice(1);
+  if(!/^[\d.,]+$/.test(raw))throw new Error('Use apenas números, ponto nos milhares e vírgula nos centavos.');
+  let integer=raw,fraction='',hasDecimal=false;
+  if(raw.includes(',')){
+    if(raw.split(',').length!==2)throw new Error('Use apenas uma vírgula para separar os centavos.');
+    [integer,fraction]=raw.split(',');hasDecimal=true;
+  }else if(/^\d*\.\d{0,2}$/.test(raw)){
+    [integer,fraction]=raw.split('.');hasDecimal=true;
+  }else if(raw.endsWith('.')){integer=raw.slice(0,-1);hasDecimal=true;}
+  if(integer.includes('.')&&!/^\d{1,3}(\.\d{3})+$/.test(integer))throw new Error('Confira os milhares. Exemplo: 1.000,00.');
+  if(!/^\d*$/.test(fraction)||fraction.length>2)throw new Error('Use no máximo dois números depois da vírgula.');
+  integer=integer.replace(/\./g,'').replace(/^0+(?=\d)/,'')||'0';
+  if(integer.length>13)throw new Error('O valor ultrapassa o limite permitido.');
+  const cents=BigInt(integer+fraction.padEnd(2,'0'))*(negative?-1n:1n);
+  return {integer,fraction,hasDecimal,negative,cents,decimal:(negative&&cents!==0n?'-':'')+integer+'.'+fraction.padEnd(2,'0')};
+}
+function setCurrency(id,value) { const input=$(id);input.value=value===undefined||value===null||value===''?'':decimalDisplay.format(Number(value));input.setCustomValidity(''); }
+function formatCurrency(input,pad=false) {
+  const raw=input.value,position=input.selectionStart,atEnd=position===raw.length;
+  try {
+    const parts=currencyParts(raw);input.setCustomValidity('');if(!parts)return;
+    if(parts.negative&&input.dataset.allowNegative!=='true')throw new Error('Informe um valor maior ou igual a zero.');
+    const number=parts.integer.replace(/\B(?=(\d{3})+(?!\d))/g,'.');
+    input.value=(parts.negative?'-':'')+number+((pad||parts.hasDecimal)?','+(pad?parts.fraction.padEnd(2,'0'):parts.fraction):'');
+    if(!pad&&document.activeElement===input){
+      if(atEnd)input.setSelectionRange(input.value.length,input.value.length);
+      else{let digits=(raw.slice(0,position).match(/\d/g)||[]).length,index=0;while(index<input.value.length&&digits>0){if(/\d/.test(input.value[index]))digits--;index++;}if(raw.slice(0,position).endsWith(',')&&input.value[index]===',')index++;input.setSelectionRange(index,index);}
+    }
+  } catch(error){input.setCustomValidity(error.message);}
+}
+function validateCurrencyForm(form) {
+  for(const input of form.querySelectorAll('[data-money]')){
+    if(input.disabled)continue;
+    try {const parts=currencyParts(input.value);input.setCustomValidity('');if(!parts)continue;
+      if(parts.negative&&input.dataset.allowNegative!=='true')throw new Error('Informe um valor maior ou igual a zero.');
+      if(input.dataset.minCents&&parts.cents<BigInt(input.dataset.minCents))throw new Error(input.dataset.minCents==='1'?'Informe um valor de pelo menos R$ 0,01.':'O valor não pode ser negativo.');
+    }catch(error){input.setCustomValidity(error.message);}
+  }
+  return form.reportValidity();
+}
+function readCurrency(id) { return currencyParts($(id).value).decimal; }
+document.querySelectorAll('[data-money]').forEach(input=>{
+  input.addEventListener('input',()=>formatCurrency(input));input.addEventListener('blur',()=>formatCurrency(input,true));
+  input.addEventListener('focus',()=>{if(input.value==='0,00')input.select();});if(input.value)formatCurrency(input,true);
+});
+const dateLabel = value => new Intl.DateTimeFormat('pt-BR').format(new Date(`${value}T12:00:00`));
+const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; };
+let session;
+try { session = JSON.parse(sessionStorage.getItem('smart-wallet-session') || 'null'); } catch { session = null; }
+let authMode = 'login', view = 'overview', expenses = [], goals = [], incomes = [], summary = null, pendingDelete = null, movementType='expense', contributionGoal=null;
+let loadVersion = 0, analysisVersion = 0, loaded = false, toastTimer;
+let chatHistory=[],chatBusy=false,chatSequence=0;
+const pageInfo = {
+  overview: ['SEU DINHEIRO EM PERSPECTIVA','Visão geral','Um passo de cada vez, na direção dos seus planos.'],
+  calendar: ['SEUS COMPROMISSOS EM DIA','Calendário de contas','Parcelas e mensalidades, mês a mês. Você controla quando o dinheiro sai.'],
+  expenses: ['UM REGISTRO DE CADA VEZ','Suas despesas','Anote, acompanhe e entenda seus hábitos.'],
+  income: ['MAIS CLAREZA SOBRE SUAS ENTRADAS','Suas receitas','O dinheiro que entra também faz parte dos seus planos.'],
+  goals: ['ESPAÇO PARA SEUS PLANOS','Metas financeiras','Transforme seus próximos sonhos em objetivos concretos.'],
+  chat: ['UMA CONVERSA SOBRE SUA CARTEIRA','Conversar com IA','Pergunte sobre seus gastos, seu saldo e seus próximos passos.'],
+  analysis: ['INTELIGÊNCIA PARA O PRÓXIMO PASSO','Análise inteligente','Um olhar para hoje. Um plano para o próximo mês.']
+};
+
+function text(tag, value, className) { const el = document.createElement(tag); el.textContent = value; if(className) el.className = className; return el; }
+function icon(name) { const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');svg.setAttribute('class','icon');svg.setAttribute('aria-hidden','true');const use=document.createElementNS('http://www.w3.org/2000/svg','use');use.setAttribute('href',`/assets/icons.svg#${name}`);svg.append(use);return svg; }
+document.querySelectorAll('[data-icon]').forEach(el=>el.replaceChildren(icon(el.dataset.icon)));
+document.querySelectorAll('[data-view]').forEach(el=>el.querySelector('span').replaceChildren(icon(({overview:'overview',calendar:'calendar',expenses:'expense',income:'income',goals:'target',analysis:'sparkles',chat:'chat'})[el.dataset.view])));
+$('logout').replaceChildren(icon('logout'));
+document.querySelectorAll('.close-dialog:not(.secondary)').forEach(b=>b.replaceChildren(icon('close')));
+document.querySelectorAll('[data-summary-target]').forEach(b=>b.addEventListener('click',()=>setView(b.dataset.summaryTarget)));
+$('overview-open-chat').addEventListener('click',()=>{setView('chat');$('chat-input').focus();});
+$('mini-calendar-open').addEventListener('click',()=>setView('calendar'));
+document.querySelector('.insight-icon').replaceChildren(icon('sparkles'));
+document.querySelector('.chat-emblem').replaceChildren(icon('chat'));
+function showMessage(id, message) { const el=$(id); el.textContent=message; el.hidden=!message; }
+function toast(message) { clearTimeout(toastTimer); showMessage('toast',message); toastTimer=setTimeout(()=>$('toast').hidden=true,6500); }
+function busy(form, active, label) { const button=form.querySelector('[type="submit"]'); if(active) button.dataset.label=button.textContent; button.disabled=active; button.textContent=active?label:(button.dataset.label || button.textContent); }
+function sessionSave(value) { session=value; try { if(value) sessionStorage.setItem('smart-wallet-session',JSON.stringify(value)); else sessionStorage.removeItem('smart-wallet-session'); } catch { /* Sessão em memória se armazenamento indisponível. */ } }
+function signOut(message) {
+  sessionSave(null); ++loadVersion; ++analysisVersion; expenses=[]; goals=[]; incomes=[]; summary=null; calendarRows=[];calendarDay=null;paymentSelection=null;renderCalendar(); contributionGoal=null; loaded=false;
+  document.querySelectorAll('dialog[open]').forEach(dialog=>dialog.close());
+  $('wallet-screen').hidden=true; $('auth-screen').hidden=false; $('auth-password').value='';
+  $('analysis-result').hidden=true; $('loading').hidden=true;
+  resetChat();
+  if(message) showMessage('auth-error',message);
+}
+class StaleRequest extends Error {}
+async function api(path, {method='GET',body,publicRequest=false}={}) {
+  const token=session?.accessToken;
+  const controller=new AbortController(); const timer=setTimeout(()=>controller.abort(),90000);
+  let response;
+  try {
+    response=await fetch(path,{method,headers:{'Accept':'application/json',...(body?{'Content-Type':'application/json; charset=UTF-8'}:{}),...(!publicRequest&&token?{'Authorization':`Bearer ${token}`}:{})},body:body?JSON.stringify(body):undefined,signal:controller.signal,cache:'no-store'});
+  } catch(e) {
+    if(!publicRequest&&token!==session?.accessToken) throw new StaleRequest();
+    throw new Error(e.name==='AbortError'?'A resposta demorou mais que o esperado. Tente novamente em instantes.':'Não foi possível conectar à sua carteira. Confira se o Docker Desktop e o Smart Wallet estão abertos.');
+  } finally { clearTimeout(timer); }
+  if(!publicRequest&&token!==session?.accessToken) throw new StaleRequest();
+  let data=null; if(response.status!==204) { try { data=await response.json(); } catch { /* Erros sem JSON também recebem mensagem legível. */ } }
+  if(!response.ok) {
+    if(response.status===401&&!publicRequest) { signOut('Sua sessão terminou. Entre novamente para continuar; seus registros estão salvos.'); throw new StaleRequest(); }
+    if(response.status===401) throw new Error('E-mail ou senha não conferem. Use os dados cadastrados no Smart Wallet.');
+    const details=Array.isArray(data?.erros)?` ${data.erros.join(' · ')}`:'';
+    throw new Error((data?.detail || `Não foi possível concluir esta ação (HTTP ${response.status}).`)+details);
+  }
+  return data;
+}
+
+function setAuthMode(mode) {
+  authMode=mode; const register=mode==='register';
+  $('login-tab').setAttribute('aria-selected',String(!register)); $('register-tab').setAttribute('aria-selected',String(register));
+  $('name-field').hidden=!register; $('auth-name').required=register; $('auth-password').minLength=register?12:1;
+  $('auth-password').autocomplete=register?'new-password':'current-password'; $('password-hint').hidden=!register;
+  $('auth-title').textContent=register?'Seu próximo passo começa aqui.':'Bom ter você por aqui.';
+  $('auth-description').textContent=register?'Crie sua carteira e organize tudo em um só lugar.':'Entre para acompanhar seus próximos passos.';
+  $('auth-submit').textContent=register?'Criar minha carteira ↗':'Entrar na minha carteira ↗';
+  $('example-help').hidden=register; showMessage('auth-error','');
+}
+$('login-tab').addEventListener('click',()=>setAuthMode('login'));
+$('register-tab').addEventListener('click',()=>setAuthMode('register'));
+document.querySelector('.auth-tabs').addEventListener('keydown',e=>{ if(['ArrowLeft','ArrowRight'].includes(e.key)){e.preventDefault();setAuthMode(authMode==='login'?'register':'login');$(authMode==='login'?'login-tab':'register-tab').focus();} });
+$('toggle-password').addEventListener('click',()=>{const show=$('auth-password').type==='password';$('auth-password').type=show?'text':'password';$('toggle-password').textContent=show?'Ocultar':'Mostrar';$('toggle-password').setAttribute('aria-label',show?'Ocultar senha':'Mostrar senha');});
+$('example-login').addEventListener('click',()=>{setAuthMode('login');$('auth-email').value='luiz@example.com';$('auth-password').value='UmaSenhaForte123!';$('auth-submit').focus();});
+$('auth-form').addEventListener('submit',async e=>{
+  e.preventDefault(); showMessage('auth-error',''); const register=authMode==='register';
+  if(register&&new TextEncoder().encode($('auth-password').value).length>72){showMessage('auth-error','Use uma senha de até 72 bytes; caracteres acentuados podem ocupar mais de um byte.');return;}
+  const email=$('auth-email').value.trim(); const body={email,senha:$('auth-password').value}; if(register) body.nome=$('auth-name').value.trim();
+  busy(e.target,true,register?'Criando sua carteira…':'Entrando…');
+  try { const result=await api(register?'/auth/cadastro':'/auth/login',{method:'POST',body,publicRequest:true}); sessionSave({...result,email,nome:register?body.nome:email.split('@')[0],expiresAt:Date.now()+result.expiresIn*1000}); $('auth-password').value=''; enterWallet(); }
+  catch(err){showMessage('auth-error',err.message);} finally{busy(e.target,false);}
+});
+
+function enterWallet() {
+  $('auth-screen').hidden=true; $('wallet-screen').hidden=false;
+  $('account-name').textContent=session.nome||'Minha conta'; $('account-email').textContent=session.email||'';
+  $('account-avatar').textContent=(session.nome||session.email||'V').charAt(0).toUpperCase();
+  $('month').value=today().slice(0,7); $('expense-search').value=''; $('data-error').hidden=true;
+  resetAnalysis(); resetChat(); setView('overview'); loadData();
+}
+$('logout').addEventListener('click',()=>signOut());
+$('mobile-logout').addEventListener('click',()=>signOut());
+function setView(next) {
+  view=next; Object.keys(pageInfo).forEach(key=>$(key+'-view').hidden=key!==next);
+  document.querySelectorAll('[data-view]').forEach(button=>{button.classList.toggle('active',button.dataset.view===next);if(button.dataset.view===next)button.setAttribute('aria-current','page');else button.removeAttribute('aria-current');});
+  const [eyebrow,title,description]=pageInfo[next]; $('page-eyebrow').textContent=eyebrow; $('page-title').replaceChildren(document.createTextNode(title),text('span','.'));$('page-description').textContent=description;
+  $('month').closest('label').hidden=['goals','chat'].includes(next); $('add-expense').hidden=['goals','income','chat'].includes(next);
+  if(next==='analysis'&&loaded&&!expenses.length)showMessage('analysis-status','Ainda não há despesas neste mês. Clique em Nova despesa para começar.');
+}
+document.querySelectorAll('[data-view]').forEach(button=>button.addEventListener('click',()=>setView(button.dataset.view)));
+$('open-analysis').addEventListener('click',()=>setView('analysis'));
+$('all-expenses').addEventListener('click',()=>setView('expenses'));
+$('expense-search').addEventListener('input',renderExpenseList);
+$('month').addEventListener('change',()=>{if(!$('month').validity.valid)return;resetAnalysis();loadData();});
+$('retry-data').addEventListener('click',loadData);
+async function loadData() {
+  const version=++loadVersion; const month=$('month').value;
+  loaded=false; expenses=[]; goals=[]; incomes=[]; summary=null;calendarRows=[];calendarDay=null; render(); $('loading').hidden=false; $('data-error').hidden=true;
+  try {
+    const results=await Promise.allSettled([api(`/transacoes?mes=${encodeURIComponent(month)}`),api('/metas'),api(`/receitas?mes=${encodeURIComponent(month)}`),api(`/resumo-financeiro?mes=${encodeURIComponent(month)}`),api(`/agenda?mes=${encodeURIComponent(month)}`)]);
+    if(version!==loadVersion||!session)return;
+    const errors=[];
+    if(results[0].status==='fulfilled')expenses=results[0].value;else if(!(results[0].reason instanceof StaleRequest))errors.push(results[0].reason.message);
+    if(results[1].status==='fulfilled')goals=results[1].value;else if(!(results[1].reason instanceof StaleRequest))errors.push(results[1].reason.message);
+    if(results[2].status==='fulfilled')incomes=results[2].value;else if(!(results[2].reason instanceof StaleRequest))errors.push(results[2].reason.message);
+    if(results[3].status==='fulfilled')summary=results[3].value;else if(!(results[3].reason instanceof StaleRequest))errors.push(results[3].reason.message);
+    if(results[4].status==='fulfilled')calendarRows=results[4].value;else if(!(results[4].reason instanceof StaleRequest))errors.push(results[4].reason.message);
+    loaded=true;render();
+    if(errors.length){$('data-error-text').textContent=[...new Set(errors)].join(' ');$('data-error').hidden=false;}
+  } finally {if(version===loadVersion)$('loading').hidden=true;}
+}
+function render() {
+  const cents=expenses.reduce((sum,e)=>sum+Math.round(Number(e.valor)*100),0);
+  $('stat-total').textContent=summary?(Number(summary.despesas)>0?'− ':'')+money(summary.despesas):'—'; $('stat-count').textContent=loaded?String(expenses.length):'—';
+  $('stat-balance').textContent=summary?money(summary.saldoDisponivel):'—';
+  $('stat-balance').classList.toggle('negative-balance',!!summary&&Number(summary.saldoDisponivel)<0);
+  $('stat-income').textContent=summary?(Number(summary.receitas)>0?'+ ':'')+money(summary.receitas):'—';
+  $('balance-opening').textContent=summary?money(summary.saldoAbertura):'—';
+  $('set-opening-balance').disabled=!summary;$('income-opening-balance').disabled=!summary;
+  const active=goals.filter(g=>Number(g.valorAtual)<Number(g.valorAlvo)).length;
+  $('stat-goals').textContent=loaded?String(active):'—';
+  const month=$('month').value;
+  $('stat-month').textContent=month?new Intl.DateTimeFormat('pt-BR',{month:'long',year:'numeric'}).format(new Date(month+'-15T12:00:00')):'Seus gastos registrados';
+  $('balance-label').textContent=month<today().slice(0,7)?'Saldo ao fim do mês':'Saldo disponível';
+  const completed=goals.length-active;$('stat-goals-note').textContent=completed?`${completed} meta(s) já alcançada(s)`:'Seu próximo objetivo começa aqui';
+  renderCategories(cents); $('recent-expenses').replaceChildren(expenseTable([...expenses].sort((a,b)=>b.data.localeCompare(a.data)||b.id-a.id).slice(0,4),false));
+  renderCalendar();renderExpenseList(); renderIncomeList(); renderGoals(); $('generate-analysis').disabled=!loaded||expenses.length===0;
+  if(view==='analysis'&&loaded&&!expenses.length)showMessage('analysis-status','Ainda não há despesas neste mês. Clique em Nova despesa para começar.');
+}
+function empty(title,description,buttonLabel,onClick) {
+  const el=text('div','', 'empty-state');el.append(text('span','◎','empty-symbol'),text('h3',loaded?title:'Sua carteira está a caminho…'),text('p',loaded?description:'Estamos buscando seus registros.'));
+  if(buttonLabel&&loaded){const button=text('button',buttonLabel,'text-button');button.type='button';button.addEventListener('click',onClick);el.append(button);}return el;
+}
+function renderCategories(total) {
+  const target=$('category-list');target.className='category-list';target.replaceChildren();
+  $('category-chart').hidden=!expenses.length;
+  if(!expenses.length){target.append(empty('Seu mês começa com um registro.','Adicione uma despesa para descobrir como seus gastos se distribuem.','＋ Registrar despesa',()=>openExpense()));return;}
+  const sums=new Map();expenses.forEach(e=>sums.set(e.categoria,(sums.get(e.categoria)||0)+Math.round(Number(e.valor)*100)));
+  const colors=['#19b99a','#47b6e6','#7076d8','#f1b858','#a6bac9'];let cursor=0;const stops=[];
+  [...sums].sort((a,b)=>b[1]-a[1]).forEach(([category,value],i)=>{
+    const row=text('div','','category-row'),info=text('div','','category-info'),label=text('span','');label.append(text('i','','category-dot'),document.createTextNode(category));
+    const amount=text('strong',money(value/100));amount.append(text('small',`${Math.round(value/total*100)}%`));info.append(label,amount);
+    const color=colors[i%colors.length],next=cursor+value/total*100;stops.push(`${color} ${cursor}% ${next}%`);cursor=next;label.querySelector('i').style.background=color;
+    const track=text('div','','bar-track'),fill=text('span','','bar-fill');fill.style.width=`${value/total*100}%`;fill.style.background=color;track.append(fill);row.append(info,track);target.append(row);
+  });
+  $('category-chart').style.background=`conic-gradient(${stops.join(',')})`;$('chart-category-count').textContent=String(sums.size);
+}
+function expenseTable(rows,actions=true) {
+  if(!rows.length) return empty(expenses.length?'Nenhuma despesa encontrada.':'Seu primeiro registro faz a diferença.',expenses.length?'Tente outra descrição ou categoria.':'Adicione suas despesas para começar a entender o seu mês.',expenses.length?null:'＋ Registrar despesa',()=>openExpense());
+  const wrap=text('div','','table-scroll'),table=document.createElement('table'),head=document.createElement('thead'),tr=document.createElement('tr');
+  ['DESPESA','DATA','VALOR',...(actions?['PAGO','AÇÕES']:[])].forEach(label=>{const th=text('th',label);th.scope='col';tr.append(th);});head.append(tr);table.append(head);const tbody=document.createElement('tbody');
+  rows.forEach(expense=>{
+    const row=document.createElement('tr'),description=document.createElement('td'),cell=text('div','','description-cell');const badge=text('span','','expense-icon');badge.append(icon('expense'));cell.append(badge,text('span',expense.descricao));description.append(cell);
+    const category=document.createElement('td');category.append(text('span',expense.categoria,'category-chip'));
+    row.append(description,text('td',dateLabel(expense.data),'date-cell'),text('td','− '+money(expense.valor),'amount-cell expense-amount'));
+    if(actions){const checkCell=document.createElement('td'),check=text('button','','payment-check');check.type='button';check.append(icon('check'));check.setAttribute('aria-label',expense.pendente?'Confirmar pagamento':'Despesa já paga');check.title=expense.pendente?'Confirmar pagamento':'Despesa já paga';check.disabled=!expense.pendente;check.classList.toggle('checked',!expense.pendente);if(expense.pendente)check.addEventListener('click',()=>openCalendarAction(expense,'pagar'));checkCell.append(check);row.append(checkCell);const td=document.createElement('td');if(expense.pendente){td.append(text('span','A pagar','calendar-status pending'));}else td.append(actionButtons(()=>openExpense(expense),()=>confirmDelete('despesa',expense)));row.append(td);}tbody.append(row);
+  });table.append(tbody);wrap.append(table);return wrap;
+}
+function actionButtons(edit,remove) {const wrap=text('div','','row-actions');const editButton=text('button','Editar'),deleteButton=text('button','Excluir','delete-button');editButton.type=deleteButton.type='button';editButton.addEventListener('click',edit);deleteButton.addEventListener('click',remove);wrap.append(editButton,deleteButton);return wrap;}
+function renderExpenseList() {
+  const query=$('expense-search').value.trim().toLocaleLowerCase('pt-BR');
+  const pending=calendarRows.filter(c=>!c.paga&&c.natureza!=='RECEITA').map(c=>({...c,data:c.vencimento,pendente:true,id:c.agendaId}));
+  const rows=[...expenses,...pending].sort((a,b)=>b.data.localeCompare(a.data)||b.id-a.id).filter(e=>`${e.descricao} ${e.categoria}`.toLocaleLowerCase('pt-BR').includes(query));
+  $('expenses-summary').textContent=`${expenses.length} paga(s) · ${pending.length} pendente(s) · ${money(expenses.reduce((sum,e)=>sum+Math.round(Number(e.valor)*100),0)/100)} pago no mês`;
+  $('all-expenses-list').replaceChildren(expenseTable(rows));
+}
+function renderIncomeList() {
+  const pending=calendarRows.filter(c=>c.natureza==='RECEITA'&&!c.paga).map(c=>({...c,data:c.vencimento,pendente:true,id:c.agendaId}));
+  $('income-summary').textContent=`${incomes.length} recebida(s) · ${pending.length} a receber · ${summary?money(summary.receitas):'—'} em entradas no mês`;
+  const target=$('income-list');target.replaceChildren();
+  if(!incomes.length&&!pending.length){target.append(empty('Seu dinheiro também tem um começo.','Registre salário, trabalhos ou outras entradas para acompanhar o saldo.','＋ Registrar receita',()=>openIncome()));return;}
+  const wrap=text('div','','table-scroll'),table=document.createElement('table'),head=document.createElement('thead'),tr=document.createElement('tr');
+  ['DESCRIÇÃO','CATEGORIA','DATA','VALOR','AÇÕES'].forEach(label=>{const th=text('th',label);th.scope='col';tr.append(th);});head.append(tr);table.append(head);const tbody=document.createElement('tbody');
+  [...incomes,...pending].sort((a,b)=>b.data.localeCompare(a.data)||b.id-a.id).forEach(income=>{
+    const row=document.createElement('tr'),description=document.createElement('td'),cell=text('div','','description-cell'),badge=text('span','','expense-icon income-icon');badge.append(icon('income'));cell.append(badge,text('span',income.descricao));description.append(cell);
+    const category=document.createElement('td');category.append(text('span',income.categoria,'category-chip'));
+    const actions=document.createElement('td');if(income.pendente){const receive=text('button','✓ Confirmar recebimento','secondary');receive.type='button';receive.addEventListener('click',()=>openCalendarAction(income,'pagar'));actions.append(receive);}else actions.append(actionButtons(()=>openIncome(income),()=>confirmDelete('receita',income)));
+    row.append(description,category,text('td',dateLabel(income.data),'date-cell'),text('td','+ '+money(income.valor),'amount-cell income-amount'),actions);tbody.append(row);
+  });table.append(tbody);wrap.append(table);target.append(wrap);
+}
+function renderGoals() {
+  const target=$('goal-list');target.replaceChildren();if(!goals.length){target.append(empty('O que você quer conquistar?','Uma reserva, uma viagem ou um novo começo. Dê o primeiro passo criando sua meta.','＋ Criar minha primeira meta',()=>openGoal()));return;}
+  goals.forEach(goal=>{
+    const card=text('article','','goal-card');const ratio=Number(goal.valorAtual)/Number(goal.valorAlvo),percentage=Math.round(ratio*100),complete=ratio>=1;
+    const top=text('div','','goal-top');top.append(text('span','◎','goal-icon'),text('span',complete?'Conquistada':goal.prazo<today()?'Prazo encerrado':'Em andamento','goal-badge'));
+    top.querySelector('.goal-icon').replaceChildren(icon('target'));
+    const values=text('p','','goal-values');values.append(text('strong',money(goal.valorAtual)),document.createTextNode(`de ${money(goal.valorAlvo)}`));
+    const track=text('div','','bar-track');track.setAttribute('role','progressbar');track.setAttribute('aria-label',goal.titulo);track.setAttribute('aria-valuenow',String(Math.min(100,percentage)));track.setAttribute('aria-valuemin','0');track.setAttribute('aria-valuemax','100');
+    const fill=text('span','','bar-fill');fill.style.width=`${Math.min(100,percentage)}%`;track.append(fill);const progress=text('div','','goal-progress-label');progress.append(text('span',`${percentage}% do caminho`),text('span',dateLabel(goal.prazo)));
+    const add=text('button','＋ Adicionar valor','goal-contribution');add.type='button';add.addEventListener('click',()=>openContribution(goal));
+    card.append(top,text('h3',goal.titulo),values,track,progress,add,actionButtons(()=>openGoal(goal),()=>confirmDelete('meta',goal)));target.append(card);
+  });
+}
+
+function resetAnalysis() {++analysisVersion;$('analysis-result').hidden=true;showMessage('analysis-status','');$('generate-analysis').textContent='Gerar minha análise ↗';$('generate-analysis').disabled=!loaded||!expenses.length;}
+$('generate-analysis').addEventListener('click',async()=>{
+  const version=++analysisVersion,month=$('month').value,button=$('generate-analysis');button.disabled=true;button.textContent='Preparando sua análise…';
+  showMessage('analysis-status','Estamos olhando para suas despesas. Isso pode levar cerca de um minuto.');$('analysis-result').hidden=true;
+  try {
+    const result=await api(`/analise-financeira/${encodeURIComponent(month)}`);if(version!==analysisVersion)return;
+    $('analysis-summary').textContent=result.conselho.resumo;
+    $('analysis-meta').textContent=`Referência: ${month.slice(5)}/${month.slice(0,4)} · ${money(result.total)} em despesas · ${result.reutilizada?'Análise salva recuperada':'Nova análise salva'} · ${new Date(result.criadaEm).toLocaleString('pt-BR')}`;
+    const target=$('advice-list');target.replaceChildren();result.conselho.mudancas.forEach((advice,i)=>{const card=text('article','','advice-card'),top=text('div','','advice-top');top.append(text('span',String(i+1).padStart(2,'0'),'advice-number'),text('span',advice.categoria,'category-chip'));card.append(top,text('h3','O que observamos'),text('p',advice.diagnostico),text('h3','Seu próximo passo'),text('p',advice.acao,'action-copy'));target.append(card);});
+    $('analysis-result').hidden=false;showMessage('analysis-status','');
+  } catch(err){if(!(err instanceof StaleRequest)&&version===analysisVersion)showMessage('analysis-status',err.message);}
+  finally {if(version===analysisVersion){button.disabled=!expenses.length;button.textContent='Consultar minha análise ↗';}}
+});
+
+function openExpense(expense) {
+  movementType='expense';
+  $('income-scheduling').hidden=true;$('movement-description-label').hidden=true;$('expense-description').required=false;
+  $('expense-scheduling').hidden=false;$('expense-kind').disabled=!!expense;
+  $('expense-form').reset();$('expense-id').value=expense?.id||'';$('expense-dialog-title').textContent=expense?'Editar despesa':'Nova despesa';
+  $('expense-description').value=expense?.descricao||'';setCurrency('expense-value',expense?.valor);
+  const selectedMonth=$('month').value;
+  $('expense-date').max=today();$('expense-date').value=expense?.data||(selectedMonth<today().slice(0,7)?selectedMonth+'-01':today());$('expense-category').value=expense?.categoria||'';showMessage('expense-error','');$('expense-dialog').showModal();
+  $('expense-kind').value=expense?'PAGA':'UNICA';updateExpenseKind();
+  $('expense-category').setAttribute('list','categories');$('expense-description').placeholder='Ex.: compras no mercado';$('expense-form').querySelector('[type="submit"]').textContent='Salvar despesa';
+}
+function openIncome(income) {
+  openExpense(income);movementType='income';$('expense-scheduling').hidden=true;$('income-scheduling').hidden=!!income;$('income-kind').value='RECEBIDA';$('movement-description-label').hidden=false;$('expense-description').required=true;updateExpenseKind();$('expense-dialog-title').textContent=income?'Editar receita':'Nova receita';
+  $('expense-category').setAttribute('list','income-categories');$('expense-description').placeholder='Ex.: salário de novembro';$('expense-form').querySelector('[type="submit"]').textContent='Salvar receita';
+}
+function openBalance() {
+  if(!summary)return;setCurrency('balance-value',summary.saldoInicial);showMessage('balance-error','');$('balance-dialog').showModal();
+}
+$('set-opening-balance').addEventListener('click',openBalance);$('income-opening-balance').addEventListener('click',openBalance);
+$('add-income').addEventListener('click',()=>openIncome());
+$('balance-form').addEventListener('submit',async e=>{
+  e.preventDefault();if(!validateCurrencyForm(e.target))return;showMessage('balance-error','');busy(e.target,true,'Salvando…');
+  try {await api('/carteira/saldo-inicial',{method:'PUT',body:{valor:readCurrency('balance-value')}});$('balance-dialog').close();await loadData();toast('Saldo inicial atualizado. Seu saldo foi recalculado.');}
+  catch(err){if(!(err instanceof StaleRequest))showMessage('balance-error',err.message);}finally{busy(e.target,false);}
+});
+function openGoal(goal) {
+  $('goal-form').reset();$('goal-id').value=goal?.id||'';$('goal-dialog-title').textContent=goal?'Editar meta':'Nova meta';
+  $('goal-title').value=goal?.titulo||'';setCurrency('goal-target',goal?.valorAlvo);setCurrency('goal-current',goal?.valorAtual??0);
+  const nextYear=new Date();nextYear.setFullYear(nextYear.getFullYear()+1);$('goal-date').value=goal?.prazo||`${nextYear.getFullYear()}-12-31`;showMessage('goal-error','');$('goal-dialog').showModal();
+}
+$('add-expense').addEventListener('click',()=>openExpense());$('add-goal').addEventListener('click',()=>openGoal());
+function openContribution(goal) {
+  contributionGoal=goal;$('contribution-form').reset();setCurrency('contribution-value','');
+  $('contribution-title').textContent=goal.titulo;$('contribution-current').textContent=money(goal.valorAtual);
+  $('contribution-preview').textContent=money(goal.valorAtual);showMessage('contribution-error','');$('contribution-dialog').showModal();
+}
+$('contribution-value').addEventListener('input',()=>{
+  if(!contributionGoal)return;try{const parts=currencyParts($('contribution-value').value);$('contribution-preview').textContent=money(Number(contributionGoal.valorAtual)+(parts?Number(parts.decimal):0));}catch{$('contribution-preview').textContent='—';}
+});
+$('contribution-form').addEventListener('submit',async e=>{
+  e.preventDefault();if(!contributionGoal||e.target.querySelector('[type="submit"]').disabled||!validateCurrencyForm(e.target))return;
+  showMessage('contribution-error','');const id=contributionGoal.id;busy(e.target,true,'Adicionando…');
+  try {await api(`/metas/${id}/aportes`,{method:'POST',body:{valor:readCurrency('contribution-value')}});$('contribution-dialog').close();contributionGoal=null;await loadData();toast('Valor adicionado à sua meta.');}
+  catch(err){if(!(err instanceof StaleRequest))showMessage('contribution-error',err.message);}finally{busy(e.target,false);}
+});
+document.querySelectorAll('.close-dialog').forEach(button=>button.addEventListener('click',()=>button.closest('dialog').close()));
+$('expense-form').addEventListener('submit',async e=>{
+  e.preventDefault();if(e.target.querySelector('[type="submit"]').disabled||!validateCurrencyForm(e.target))return;showMessage('expense-error','');const id=$('expense-id').value, income=movementType==='income';
+  const body={valor:readCurrency('expense-value'),data:$('expense-date').value,descricao:movementType==='income'?$('expense-description').value.trim():$('expense-category').value.trim(),categoria:$('expense-category').value.trim()};
+  if(!body.descricao||!body.categoria){showMessage('expense-error','Preencha a descrição e a categoria.');return;}
+  if(income&&!id&&$('income-kind').value==='MENSAL'){await saveMonthlyIncome(e.target,body);return;}
+  if(!income&&!id&&$('expense-kind').value!=='PAGA'){await saveScheduled(e.target,body);return;}
+  busy(e.target,true,'Salvando…');
+  try {await api((income?'/receitas':'/transacoes')+(id?'/'+id:''),{method:id?'PUT':'POST',body});$('expense-dialog').close();$('month').value=body.data.slice(0,7);if(!income)resetAnalysis();await loadData();toast(income?(id?'Receita atualizada.':'Receita registrada. Seu saldo aumentou.'):(id?'Despesa atualizada.':'Despesa registrada. Valor descontado do saldo.'));}
+  catch(err){if(!(err instanceof StaleRequest))showMessage('expense-error',err.message);}finally{busy(e.target,false);}
+});
+$('goal-form').addEventListener('submit',async e=>{
+  e.preventDefault();if(!validateCurrencyForm(e.target))return;showMessage('goal-error','');const id=$('goal-id').value;
+  const body={titulo:$('goal-title').value.trim(),valorAlvo:readCurrency('goal-target'),valorAtual:readCurrency('goal-current'),prazo:$('goal-date').value};
+  if(!body.titulo){showMessage('goal-error','Dê um nome à sua meta.');return;}
+  busy(e.target,true,'Salvando…');
+  try {await api('/metas'+(id?'/'+id:''),{method:id?'PUT':'POST',body});$('goal-dialog').close();await loadData();toast(id?'Meta atualizada.':'Sua nova meta está pronta.');}
+  catch(err){if(!(err instanceof StaleRequest))showMessage('goal-error',err.message);}finally{busy(e.target,false);}
+});
+function confirmDelete(type,item) {pendingDelete={type,item};$('delete-description').textContent=type==='meta'?item.titulo:`${item.descricao} · ${money(item.valor)}`;showMessage('delete-error','');$('delete-dialog').showModal();}
+$('delete-form').addEventListener('submit',async e=>{
+  e.preventDefault();if(!pendingDelete)return;const {type,item}=pendingDelete;busy(e.target,true,'Excluindo…');showMessage('delete-error','');
+  try {await api(`/${({despesa:'transacoes',receita:'receitas',meta:'metas'})[type]}/${item.id}`,{method:'DELETE'});$('delete-dialog').close();pendingDelete=null;if(type==='despesa')resetAnalysis();await loadData();toast('Registro excluído.');}
+  catch(err){if(!(err instanceof StaleRequest))showMessage('delete-error',err.message);}finally{busy(e.target,false);}
+});
+function renderChat() {
+  const target=$('chat-messages');target.replaceChildren();$('chat-empty').hidden=chatHistory.length>0;
+  chatHistory.forEach(message=>{const bubble=text('article','','chat-bubble'+(message.papel==='USUARIO'?' user':''));bubble.append(text('span',message.papel==='USUARIO'?'Você':'Smart Wallet IA'),text('p',message.texto));target.append(bubble);});
+  target.scrollTop=target.scrollHeight;
+}
+function resetChat() {
+  ++chatSequence;chatHistory=[];chatBusy=false;renderChat();$('chat-input').value='';$('chat-input').disabled=false;
+  $('chat-submit').disabled=false;$('chat-clear').disabled=false;$('chat-thinking').hidden=true;$('chat-context').hidden=true;
+  $('chat-submit').textContent='Enviar mensagem ↗';showMessage('chat-error','');
+}
+$('chat-clear').addEventListener('click',()=>{if(!chatBusy){resetChat();$('chat-input').focus();}});
+document.querySelectorAll('[data-chat-prompt]').forEach(button=>button.addEventListener('click',()=>{if(chatBusy)return;$('chat-input').value=button.dataset.chatPrompt;$('chat-input').focus();}));
+$('chat-input').addEventListener('keydown',event=>{if(event.key==='Enter'&&!event.shiftKey&&!event.isComposing){event.preventDefault();$('chat-form').requestSubmit();}});
+$('chat-form').addEventListener('submit',async event=>{
+  event.preventDefault();if(chatBusy||!session)return;
+  const message=$('chat-input').value.trim();if(!message)return;
+  const sequence=++chatSequence;const history=chatHistory.slice(-12).map(m=>({papel:m.papel,texto:m.texto.slice(0,3000)}));
+  chatBusy=true;chatHistory.push({papel:'USUARIO',texto:message});renderChat();showMessage('chat-error','');
+  $('chat-input').disabled=true;$('chat-submit').disabled=true;$('chat-clear').disabled=true;
+  $('chat-submit').textContent='Aguardando a IA…';$('chat-thinking').hidden=false;
+  try {
+    const result=await api('/chat/consulta',{method:'POST',body:{mensagem:message,historico:history}});
+    if(sequence!==chatSequence)return;
+    chatHistory.push({papel:'ASSISTENTE',texto:result.resposta});chatHistory=chatHistory.slice(-40);$('chat-input').value='';renderChat();
+    const reference=new Intl.DateTimeFormat('pt-BR',{month:'long',year:'numeric'}).format(new Date(result.referencia+'-15T12:00:00'));
+    showMessage('chat-context',`Saldo consultado: ${money(result.saldoConsultado)} · Referência: ${reference}`);
+  }catch(error){if(sequence===chatSequence&&!(error instanceof StaleRequest)){chatHistory.pop();renderChat();showMessage('chat-error',error.message);}}
+  finally {if(sequence===chatSequence){chatBusy=false;$('chat-input').disabled=false;$('chat-submit').disabled=false;$('chat-clear').disabled=false;$('chat-submit').textContent='Enviar mensagem ↗';$('chat-thinking').hidden=true;if(view==='chat')$('chat-input').focus();}}
+});
+let calendarRows=[],calendarDay=null,paymentSelection=null;
+function updateExpenseKind(){
+  const kind=$('expense-kind').value,income=movementType==='income',planned=income?$('income-kind').value==='MENSAL':kind!=='PAGA';
+  $('expense-installments').hidden=kind!=='PARCELADA'||income;
+  $('expense-count').disabled=kind!=='PARCELADA'||income;$('expense-interest').disabled=kind!=='PARCELADA'||income;
+  $('expense-count').required=kind==='PARCELADA'&&!income;$('expense-interest').required=kind==='PARCELADA'&&!income;
+  $('expense-date').max=planned?'9998-12-31':today();$('expense-date').min='1900-01-01';
+  $('expense-value-label').textContent=kind==='PARCELADA'&&!income?'Valor total sem juros (R$)':kind==='MENSAL'&&!income?'Valor de cada mensalidade (R$)':'Valor (R$)';
+  $('expense-date-label').textContent=planned?(income?'Primeiro recebimento previsto':'Primeiro vencimento'):(income?'Data do recebimento':'Data do pagamento');
+  $('expense-plan-note').textContent=kind==='MENSAL'?'Repete a cada mês até você encerrar. Não desconta automaticamente.':kind==='PARCELADA'?'O total com juros será dividido; centavos restantes ficam na última parcela. Nada é debitado antes do pagamento.':planned?'Fica pendente até você marcar como paga no calendário.':'Já foi paga: será descontada do saldo ao salvar.';
+  if(planned&&!$('expense-id').value&&$('month').value>today().slice(0,7))$('expense-date').value=$('month').value+'-01';
+  previewInstallments();
+}
+$('expense-kind').addEventListener('change',updateExpenseKind);
+function previewInstallments(){
+  if($('expense-kind').value!=='PARCELADA')return;
+  try{
+    const value=currencyParts($('expense-value').value),interest=currencyParts($('expense-interest').value),n=BigInt($('expense-count').value||0);
+    if(!value||!interest||n<1n||n>600n||value.cents<1n||interest.cents<0n)return;
+    const total=value.cents+interest.cents,base=total/n,last=total-base*(n-1n);
+    $('expense-plan-note').textContent=`Total com juros: ${money(Number(total)/100)}. ${n} parcela(s) de ${money(Number(base)/100)}${last!==base?', com a última de '+money(Number(last)/100):''}. O saldo só muda ao marcar como paga.`;
+  }catch{/* Validation gives the field-specific message on submit. */}
+}
+['expense-value','expense-interest','expense-count'].forEach(id=>$(id).addEventListener('input',previewInstallments));
+async function saveScheduled(form,body){
+  busy(form,true,'Agendando…');
+  try{
+    await api('/agenda',{method:'POST',body:{descricao:body.descricao,categoria:body.categoria,tipo:$('expense-kind').value,valor:body.valor,juros:$('expense-kind').value==='PARCELADA'?readCurrency('expense-interest'):'0.00',primeiroVencimento:body.data,parcelas:$('expense-kind').value==='PARCELADA'?Number($('expense-count').value):1}});
+    $('expense-dialog').close();$('month').value=body.data.slice(0,7);setView('calendar');await loadData();toast('Conta agendada. Seu saldo não foi alterado.');
+  }catch(err){if(!(err instanceof StaleRequest))showMessage('expense-error',err.message);}finally{busy(form,false);}
+}
+function shiftCalendar(delta){
+  const [y,m]=$('month').value.split('-').map(Number),d=new Date(y,m-1+delta,1,12);
+  if(d.getFullYear()<1900||d.getFullYear()>9998)return;
+  $('month').value=`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`;resetAnalysis();loadData();
+}
+$('calendar-prev').addEventListener('click',()=>shiftCalendar(-1));$('calendar-next').addEventListener('click',()=>shiftCalendar(1));
+$('calendar-today').addEventListener('click',()=>{$('month').value=today().slice(0,7);resetAnalysis();loadData();});
+$('mini-calendar-prev').addEventListener('click',()=>shiftCalendar(-1));$('mini-calendar-next').addEventListener('click',()=>shiftCalendar(1));
+$('calendar-all').addEventListener('click',()=>{calendarDay=null;renderCalendar();});
+function renderCalendar(){
+  const month=$('month').value;if(!month)return;
+  const [year,m]=month.split('-').map(Number),grid=$('calendar-grid');grid.replaceChildren();
+  $('calendar-title').textContent=new Intl.DateTimeFormat('pt-BR',{month:'long',year:'numeric'}).format(new Date(year,m-1,1,12));
+  $('calendar-prev').disabled=month==='1900-01';$('calendar-next').disabled=month==='9998-12';
+  const all=calendarEntries();renderMiniCalendar(all);
+  const total=paid=>all.filter(c=>c.natureza!=='RECEITA'&&c.paga===paid).reduce((n,c)=>n+Math.round(Number(c.valor)*100),0)/100;
+  $('calendar-pending').textContent=loaded?money(total(false)):'—';$('calendar-paid').textContent=loaded?money(total(true)):'—';
+  const incoming=paid=>all.filter(c=>c.natureza==='RECEITA'&&c.paga===paid).reduce((n,c)=>n+Math.round(Number(c.valor)*100),0)/100;
+  $('calendar-income-pending').textContent=loaded?money(incoming(false)):'—';$('calendar-income-paid').textContent=loaded?money(incoming(true)):'—';
+  ['Dom','Seg','Ter','Qua','Qui','Sex','Sáb'].forEach(d=>grid.append(text('span',d,'calendar-weekday')));
+  for(let i=0;i<new Date(year,m-1,1,12).getDay();i++)grid.append(text('span','','calendar-spacer'));
+  for(let day=1;day<=new Date(year,m,0).getDate();day++){
+    const date=month+'-'+String(day).padStart(2,'0'),rows=all.filter(c=>c.vencimento===date),b=text('button','','calendar-day');b.type='button';
+    b.classList.toggle('selected',calendarDay===date);b.classList.toggle('is-today',date===today());b.setAttribute('aria-pressed',String(calendarDay===date));b.setAttribute('aria-label',`${dateLabel(date)}, ${rows.length} conta(s)`);b.append(text('strong',String(day)));
+    if(rows.length){const sum=income=>rows.filter(c=>(c.natureza==='RECEITA')===income).reduce((n,c)=>n+Math.round(Number(c.valor)*100),0)/100;
+      if(rows.some(c=>c.natureza!=='RECEITA'))b.append(text('small','− '+money(sum(false))));if(rows.some(c=>c.natureza==='RECEITA'))b.append(text('small','+ '+money(sum(true)),'income-day-amount'));
+      b.append(text('span',`${rows.filter(c=>!c.paga).length} pendente(s)`));b.classList.add(rows.some(c=>!c.paga)?'has-pending':'all-paid');}
+    b.addEventListener('click',()=>{calendarDay=date;renderCalendar();});grid.append(b);
+  }
+  $('calendar-list-title').textContent=calendarDay?'Contas de '+dateLabel(calendarDay):'Contas do mês';
+  const target=$('calendar-list');target.replaceChildren();
+  const rows=all.filter(c=>!calendarDay||c.vencimento===calendarDay).sort((a,b)=>a.vencimento.localeCompare(b.vencimento));
+  if(!rows.length){target.append(text('p',loaded?'Nenhuma conta neste período. Use Nova despesa para agendar.':'Carregando suas contas…','calendar-note'));return;}
+  for(const c of rows){
+    const row=text('article','','calendar-account'),info=text('div','','calendar-account-info');info.append(text('strong',c.descricao));
+    const kind=c.natureza==='RECEITA'?(c.tipo==='MENSAL'?'Receita mensal':'Receita recebida'):c.tipo==='PARCELADA'?`Parcela ${c.parcela}/${c.parcelas}`:c.tipo==='MENSAL'?'Mensalidade':c.tipo==='AVULSA'?'Despesa registrada':'Conta única';
+    info.append(text('small',`${dateLabel(c.vencimento)} · ${kind} · ${c.categoria}`),text('span',c.paga?'Paga em '+dateLabel(c.pagaEm):c.vencimento<today()?'Em atraso · não debitada':'Pendente · não debitada',c.paga?'calendar-status paid':'calendar-status pending'));
+    row.append(info,text('strong',(c.natureza==='RECEITA'?'+ ':'')+money(c.valor),'calendar-amount'));
+    if(c.natureza==='RECEITA'){row.classList.add('income-account');info.lastChild.textContent=c.paga?'Recebida em '+dateLabel(c.pagaEm):'A receber · não creditada';}
+    if(c.agendaId){const actions=text('div','','calendar-actions');
+      const button=text('button',c.paga?(c.natureza==='RECEITA'?'Desfazer recebimento':'Desfazer pagamento'):(c.natureza==='RECEITA'?'Confirmar recebimento':'Marcar como paga'),c.paga?'secondary':'primary');button.type='button';button.addEventListener('click',()=>openCalendarAction(c,c.paga?'desfazer':'pagar'));actions.append(button);
+      if(!c.encerrada&&!c.paga){const end=text('button',c.natureza==='RECEITA'?'Encerrar receita mensal':c.tipo==='MENSAL'?'Encerrar mensalidade':c.tipo==='PARCELADA'?'Cancelar desta parcela em diante':'Cancelar conta','text-button');end.type='button';end.addEventListener('click',()=>openCalendarAction(c,'encerrar'));actions.append(end);}
+      row.append(actions);
+    }target.append(row);
+  }
+}
+function openCalendarAction(conta,action){
+  paymentSelection={conta,action};$('calendar-payment-title').textContent=action==='pagar'?'Registrar pagamento':action==='desfazer'?'Desfazer pagamento':'Cancelar próximos vencimentos';
+  $('calendar-payment-description').textContent=`${conta.descricao} · ${money(conta.valor)} · Vencimento ${dateLabel(conta.vencimento)}. `+(action==='pagar'?'O saldo será descontado na data em que o dinheiro saiu.':action==='desfazer'?'O lançamento será removido e o saldo será restituído.':'Remove este vencimento e os seguintes ainda não pagos. Pagamentos anteriores serão mantidos.');
+  if(conta.natureza==='RECEITA'){$('calendar-payment-title').textContent=action==='pagar'?'Confirmar recebimento':action==='desfazer'?'Desfazer recebimento':'Encerrar receita mensal';$('calendar-payment-description').textContent=`${conta.descricao} · ${money(conta.valor)}. `+(action==='pagar'?'O saldo só aumenta na data em que o dinheiro entrou.':action==='desfazer'?'O lançamento será removido e o saldo recalculado.':'Os próximos recebimentos pendentes serão cancelados.');}
+  $('calendar-payment-date-label').firstChild.textContent=conta.natureza==='RECEITA'?'Quando o dinheiro entrou?':'Quando o dinheiro saiu?';
+  $('calendar-payment-date-label').hidden=action!=='pagar';$('calendar-payment-date').disabled=action!=='pagar';$('calendar-payment-date').max=today();$('calendar-payment-date').min='1900-01-01';$('calendar-payment-date').value=today();showMessage('calendar-payment-error','');$('calendar-payment-dialog').showModal();
+}
+$('calendar-payment-form').addEventListener('submit',async e=>{
+  e.preventDefault();if(!paymentSelection||e.target.querySelector('[type="submit"]').disabled||!e.target.reportValidity())return;
+  const {conta,action}=paymentSelection;busy(e.target,true,'Salvando…');showMessage('calendar-payment-error','');
+  try{await api(`/agenda/${conta.agendaId}/${action}`,{method:'POST',body:{vencimento:conta.vencimento,...(action==='pagar'?{pagaEm:$('calendar-payment-date').value}:{})}});$('calendar-payment-dialog').close();paymentSelection=null;resetAnalysis();await loadData();toast(action==='pagar'?(conta.natureza==='RECEITA'?'Recebimento confirmado e saldo atualizado.':'Pagamento registrado e saldo atualizado.'):action==='desfazer'?(conta.natureza==='RECEITA'?'Recebimento desfeito e saldo recalculado.':'Pagamento desfeito e saldo restituído.'):'Vencimentos futuros cancelados.');}
+  catch(err){if(!(err instanceof StaleRequest))showMessage('calendar-payment-error',err.message);}finally{busy(e.target,false);}
+});
+
+function calendarEntries(){
+  const expenseIds=new Set(calendarRows.filter(c=>c.transacaoId).map(c=>c.transacaoId)),incomeIds=new Set(calendarRows.filter(c=>c.receitaId).map(c=>c.receitaId));
+  return [...calendarRows,...expenses.filter(e=>!expenseIds.has(e.id)).map(e=>({...e,natureza:'DESPESA',vencimento:e.data,paga:true,pagaEm:e.data,tipo:'AVULSA'})),...incomes.filter(e=>!incomeIds.has(e.id)).map(e=>({...e,natureza:'RECEITA',vencimento:e.data,paga:true,pagaEm:e.data,tipo:'AVULSA'}))];
+}
+function renderMiniCalendar(all){
+  const month=$('month').value,[y,m]=month.split('-').map(Number),grid=$('mini-calendar-grid');grid.replaceChildren();
+  $('mini-calendar-title').textContent=new Intl.DateTimeFormat('pt-BR',{month:'long',year:'numeric'}).format(new Date(y,m-1,1,12));
+  $('mini-calendar-prev').disabled=month==='1900-01';$('mini-calendar-next').disabled=month==='9998-12';
+  ['D','S','T','Q','Q','S','S'].forEach(d=>grid.append(text('span',d,'mini-weekday')));
+  for(let i=0;i<new Date(y,m-1,1,12).getDay();i++)grid.append(text('span','','mini-blank'));
+  for(let day=1;day<=new Date(y,m,0).getDate();day++){
+    const date=month+'-'+String(day).padStart(2,'0'),rows=all.filter(c=>c.vencimento===date),b=text('button',String(day),'mini-day');b.type='button';b.classList.toggle('today',date===today());b.setAttribute('aria-label',`${dateLabel(date)}, ${rows.length} conta(s)`);
+    const dots=text('span','','mini-dots');if(rows.some(c=>c.natureza!=='RECEITA'&&!c.paga))dots.append(text('i','','pending'));if(rows.some(c=>c.natureza!=='RECEITA'&&c.paga))dots.append(text('i','','paid'));if(rows.some(c=>c.natureza==='RECEITA'))dots.append(text('i','','income'));b.append(dots);
+    b.addEventListener('click',()=>{calendarDay=date;setView('calendar');renderCalendar();});grid.append(b);
+  }
+}
+$('income-kind').addEventListener('change',updateExpenseKind);
+async function saveMonthlyIncome(form,body){
+  busy(form,true,'Agendando…');
+  try{await api('/agenda/receitas',{method:'POST',body:{descricao:body.descricao,categoria:body.categoria,valor:body.valor,primeiroVencimento:body.data}});$('expense-dialog').close();$('month').value=body.data.slice(0,7);setView('calendar');await loadData();toast('Receita mensal agendada. Confirme o recebimento quando o dinheiro entrar.');}
+  catch(err){if(!(err instanceof StaleRequest))showMessage('expense-error',err.message);}finally{busy(form,false);}
+}
+
+setAuthMode('login');
+if(session?.accessToken&&session.expiresAt>Date.now())enterWallet();else if(session)signOut('Entre novamente para continuar na sua carteira.');

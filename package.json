@@ -1,0 +1,6 @@
+{
+  "name": "smart-wallet-interface-tests",
+  "private": true,
+  "scripts": { "test:ui": "node src/test/ui/interface.test.cjs" },
+  "devDependencies": { "jsdom": "26.1.0" }
+}

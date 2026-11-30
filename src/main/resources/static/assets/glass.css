@@ -1,0 +1,18 @@
+/* Cinco ícones de navegação em vidro: geometria SVG editável e fundo translúcido. */
+.nav-item{min-height:58px;gap:13px;padding:8px 11px;border-radius:15px}
+.nav-item>span{position:relative;isolation:isolate;width:37px;height:37px;flex-shrink:0;border-radius:12px;display:grid;place-items:center;color:#b9edff;background:linear-gradient(145deg,#ffffff24,#ffffff07 62%);border:1px solid #d2f2ff38;box-shadow:inset 0 1px 0 #ffffff54,inset 0 -1px 0 #ffffff08,0 4px 11px #020b1a29;backdrop-filter:blur(14px) saturate(140%);-webkit-backdrop-filter:blur(14px) saturate(140%);transition:transform .2s,box-shadow .2s,border-color .2s}
+.nav-item>span::after{content:'';position:absolute;inset:2px 3px auto;height:13px;border-radius:9px 9px 14px 14px;background:linear-gradient(#ffffff21,#ffffff00);pointer-events:none;z-index:-1}
+.nav-item .icon{width:23px;height:23px;stroke-width:1.35;filter:drop-shadow(0 1px 2px #071a2b38)}
+.nav-item[data-view="overview"]>span{color:#b9e6ff;background-color:#75b7e90a}
+.nav-item[data-view="expenses"]>span{color:#ffc2d1;background-color:#ff729d0a}
+.nav-item[data-view="income"]>span{color:#a1f0d1;background-color:#47d3b00a}
+.nav-item[data-view="goals"]>span{color:#f3d7a7;background-color:#e3b5600a}
+.nav-item[data-view="analysis"]>span{color:#d2cbff;background-color:#b19cf70a}
+.nav-item.active{background:linear-gradient(105deg,#ffffff12,#66dacb0a);border-color:#c9eee829;box-shadow:inset 3px 0 0 #7be3ce}
+.nav-item.active>span{border-color:#e2fff76b;box-shadow:inset 0 1px 0 #ffffff80,inset 0 -1px 0 #ffffff12,0 3px 16px #5bddc516}
+.nav-item:hover>span{transform:translateY(-1px);border-color:#e2faff65;box-shadow:inset 0 1px 0 #ffffff80,0 5px 18px #0c263a33}
+.stat-symbol .icon,.expense-icon .icon,.insight-icon .icon{stroke-width:1.4}
+@media(max-width:950px){.nav-item{padding:8px;gap:9px;font-size:10px}.nav-item>span{width:32px;height:32px;border-radius:10px}.nav-item .icon{width:21px;height:21px}}
+@media(max-width:680px){.nav-item{min-height:67px;padding:6px 2px;gap:5px;font-size:8px;border-radius:12px}.nav-item>span{width:33px;height:33px;border-radius:11px}.nav-item.active{box-shadow:inset 0 -2px 0 #7be3ce}.nav-item .icon{width:21px;height:21px}}
+@supports not (backdrop-filter:blur(1px)){.nav-item>span{background-color:#29445b;border-color:#6d8c9d80}}
+@media(prefers-reduced-motion:reduce){.nav-item>span{transition:none}.nav-item:hover>span{transform:none}}
