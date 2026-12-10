@@ -16,6 +16,10 @@ Na tela, escolha **Entrar** ou **Criar conta**. O e-mail é um identificador do 
 
 A interface oferece visão geral por mês, distribuição por categoria, criação/edição/exclusão de despesas, busca, metas com progresso e análise com três recomendações. A geração só acontece ao clicar no botão e usa a configuração Gemini já existente. Confirme o registro antes de excluí-lo. Se a sessão expirar, a tela pede login novamente, sem perder os dados salvos. A sessão é mantida apenas na aba do navegador; fechar a aba encerra o armazenamento do acesso.
 
+### Uso no celular
+
+A mesma interface funciona no computador e no celular. Em telas pequenas, o menu fica numa barra fixa no rodapé, as listas de despesas e receitas aparecem como cartões com valor e ações sempre visíveis, e os formulários abrem de baixo para cima. Para acessar pelo celular na mesma rede Wi-Fi, abra `http://IP-DO-COMPUTADOR:8080/` no navegador do celular. Pelo menu do navegador, **Adicionar à tela inicial** instala o Smart Wallet como um app.
+
 ### Calendário, parcelas e mensalidades
 
 Na visão geral, os cartões de saldo/receitas abrem **Receitas**, o de despesas abre **Despesas** e o de metas abre **Metas financeiras**. O calendário compacto permite trocar o mês ou abrir as contas de um dia; as cores distinguem contas pendentes, pagas e receitas. O cartão **Conversar com IA** abre o chat diretamente. Os botões de fechar usam um X vetorial centralizado.
