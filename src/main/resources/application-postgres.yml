@@ -1,0 +1,9 @@
+# Perfil para PostgreSQL (ex.: Aiven Free, usado na publicação do Render).
+# Ative com SPRING_PROFILES_ACTIVE=postgres e DB_URL=jdbc:postgresql://HOST:PORTA/defaultdb?sslmode=require
+spring:
+  flyway:
+    locations: classpath:db/migration-postgres
+  jpa:
+    hibernate:
+      # O esquema é criado e versionado pelo Flyway (db/migration-postgres).
+      ddl-auto: none

@@ -1,5 +1,5 @@
 # Blueprint do Render: publica o Smart Wallet como serviço web (plano gratuito).
-# O banco MySQL fica fora do Render (ex.: Aiven for MySQL, plano Free); preencha DB_URL, DB_USER e DB_PASSWORD no painel.
+# Banco PostgreSQL externo (ex.: Aiven for PostgreSQL, plano Free); preencha DB_URL, DB_USER e DB_PASSWORD no painel.
 services:
   - type: web
     name: smart-wallet
@@ -10,6 +10,8 @@ services:
     healthCheckPath: /
     autoDeploy: true
     envVars:
+      - key: SPRING_PROFILES_ACTIVE
+        value: postgres
       - key: DB_URL
         sync: false
       - key: DB_USER

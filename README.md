@@ -84,9 +84,9 @@ As telas preparadas para edição no Paper estão na pasta `paper`, com informa�
 
 O repositório traz um `render.yaml` para publicar no [Render](https://render.com) no plano gratuito, usando o `Dockerfile` (que também roda os testes no build).
 
-1. Crie um MySQL gratuito (por exemplo, Aiven for MySQL, plano Free) e anote host, porta, usuário e senha.
+1. Crie um PostgreSQL gratuito (por exemplo, Aiven for PostgreSQL, plano Free) e anote host, porta, usuário e senha. Localmente o projeto continua usando MySQL; o perfil `postgres` (`application-postgres.yml` + `db/migration-postgres`) é usado só na nuvem.
 2. No Render, crie um **Blueprint** apontando para este repositório.
-3. Preencha as variáveis: `DB_URL` = `jdbc:mysql://HOST:PORTA/defaultdb?sslMode=REQUIRED`, `DB_USER`, `DB_PASSWORD`. `JWT_SECRET` é gerado sozinho; `GEMINI_API_KEY` é opcional (sem ela, o chat e a análise ficam indisponíveis).
+3. Preencha as variáveis: `SPRING_PROFILES_ACTIVE` = `postgres` (já vem no blueprint), `DB_URL` = `jdbc:postgresql://HOST:PORTA/defaultdb?sslmode=require`, `DB_USER`, `DB_PASSWORD`. `JWT_SECRET` é gerado sozinho; `GEMINI_API_KEY` é opcional (sem ela, o chat e a análise ficam indisponíveis).
 4. Ao terminar o deploy, abra `https://smart-wallet-XXXX.onrender.com` no celular e use **Adicionar à tela inicial**.
 
 No plano gratuito o serviço dorme após 15 minutos sem uso; o primeiro acesso depois disso leva cerca de 1 minuto.
