@@ -209,16 +209,17 @@ function renderCategories(total) {
   });
   $('category-chart').style.background=`conic-gradient(${stops.join(',')})`;$('chart-category-count').textContent=String(sums.size);
 }
+function labelCells(table){table.classList.add('responsive-table');const labels=[...table.querySelectorAll('thead th')].map(th=>th.textContent);table.querySelectorAll('tbody tr').forEach(row=>[...row.children].forEach((td,i)=>{if(labels[i])td.dataset.label=labels[i];}));return table;}
 function expenseTable(rows,actions=true) {
   if(!rows.length) return empty(expenses.length?'Nenhuma despesa encontrada.':'Seu primeiro registro faz a diferença.',expenses.length?'Tente outra descrição ou categoria.':'Adicione suas despesas para começar a entender o seu mês.',expenses.length?null:'＋ Registrar despesa',()=>openExpense());
   const wrap=text('div','','table-scroll'),table=document.createElement('table'),head=document.createElement('thead'),tr=document.createElement('tr');
   ['DESPESA','DATA','VALOR',...(actions?['PAGO','AÇÕES']:[])].forEach(label=>{const th=text('th',label);th.scope='col';tr.append(th);});head.append(tr);table.append(head);const tbody=document.createElement('tbody');
   rows.forEach(expense=>{
     const row=document.createElement('tr'),description=document.createElement('td'),cell=text('div','','description-cell');const badge=text('span','','expense-icon');badge.append(icon('expense'));cell.append(badge,text('span',expense.descricao));description.append(cell);
-    const category=document.createElement('td');category.append(text('span',expense.categoria,'category-chip'));
+    const category=document.createElement('td');category.className='category-cell';category.append(text('span',expense.categoria,'category-chip'));
     row.append(description,text('td',dateLabel(expense.data),'date-cell'),text('td','− '+money(expense.valor),'amount-cell expense-amount'));
-    if(actions){const checkCell=document.createElement('td'),check=text('button','','payment-check');check.type='button';check.append(icon('check'));check.setAttribute('aria-label',expense.pendente?'Confirmar pagamento':'Despesa já paga');check.title=expense.pendente?'Confirmar pagamento':'Despesa já paga';check.disabled=!expense.pendente;check.classList.toggle('checked',!expense.pendente);if(expense.pendente)check.addEventListener('click',()=>openCalendarAction(expense,'pagar'));checkCell.append(check);row.append(checkCell);const td=document.createElement('td');if(expense.pendente){td.append(text('span','A pagar','calendar-status pending'));}else td.append(actionButtons(()=>openExpense(expense),()=>confirmDelete('despesa',expense)));row.append(td);}tbody.append(row);
-  });table.append(tbody);wrap.append(table);return wrap;
+    if(actions){const checkCell=text('td','','check-cell'),check=text('button','','payment-check');check.type='button';check.append(icon('check'));check.setAttribute('aria-label',expense.pendente?'Confirmar pagamento':'Despesa já paga');check.title=expense.pendente?'Confirmar pagamento':'Despesa já paga';check.disabled=!expense.pendente;check.classList.toggle('checked',!expense.pendente);if(expense.pendente)check.addEventListener('click',()=>openCalendarAction(expense,'pagar'));checkCell.append(check);row.append(checkCell);const td=text('td','','actions-cell');if(expense.pendente){td.append(text('span','A pagar','calendar-status pending'));}else td.append(actionButtons(()=>openExpense(expense),()=>confirmDelete('despesa',expense)));row.append(td);}tbody.append(row);
+  });table.append(tbody);wrap.append(labelCells(table));return wrap;
 }
 function actionButtons(edit,remove) {const wrap=text('div','','row-actions');const editButton=text('button','Editar'),deleteButton=text('button','Excluir','delete-button');editButton.type=deleteButton.type='button';editButton.addEventListener('click',edit);deleteButton.addEventListener('click',remove);wrap.append(editButton,deleteButton);return wrap;}
 function renderExpenseList() {
@@ -237,10 +238,10 @@ function renderIncomeList() {
   ['DESCRIÇÃO','CATEGORIA','DATA','VALOR','AÇÕES'].forEach(label=>{const th=text('th',label);th.scope='col';tr.append(th);});head.append(tr);table.append(head);const tbody=document.createElement('tbody');
   [...incomes,...pending].sort((a,b)=>b.data.localeCompare(a.data)||b.id-a.id).forEach(income=>{
     const row=document.createElement('tr'),description=document.createElement('td'),cell=text('div','','description-cell'),badge=text('span','','expense-icon income-icon');badge.append(icon('income'));cell.append(badge,text('span',income.descricao));description.append(cell);
-    const category=document.createElement('td');category.append(text('span',income.categoria,'category-chip'));
-    const actions=document.createElement('td');if(income.pendente){const receive=text('button','✓ Confirmar recebimento','secondary');receive.type='button';receive.addEventListener('click',()=>openCalendarAction(income,'pagar'));actions.append(receive);}else actions.append(actionButtons(()=>openIncome(income),()=>confirmDelete('receita',income)));
+    const category=text('td','','category-cell');category.append(text('span',income.categoria,'category-chip'));
+    const actions=text('td','','actions-cell');if(income.pendente){const receive=text('button','✓ Confirmar recebimento','secondary');receive.type='button';receive.addEventListener('click',()=>openCalendarAction(income,'pagar'));actions.append(receive);}else actions.append(actionButtons(()=>openIncome(income),()=>confirmDelete('receita',income)));
     row.append(description,category,text('td',dateLabel(income.data),'date-cell'),text('td','+ '+money(income.valor),'amount-cell income-amount'),actions);tbody.append(row);
-  });table.append(tbody);wrap.append(table);target.append(wrap);
+  });table.append(tbody);wrap.append(labelCells(table));target.append(wrap);
 }
 function renderGoals() {
   const target=$('goal-list');target.replaceChildren();if(!goals.length){target.append(empty('O que você quer conquistar?','Uma reserva, uma viagem ou um novo começo. Dê o primeiro passo criando sua meta.','＋ Criar minha primeira meta',()=>openGoal()));return;}
