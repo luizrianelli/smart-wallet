@@ -1,0 +1,15 @@
+{
+  "name": "Smart Wallet",
+  "short_name": "Smart Wallet",
+  "description": "Organize despesas, receitas e metas, com consultas à IA.",
+  "lang": "pt-BR",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#f3f6fa",
+  "theme_color": "#0b1425",
+  "icons": [
+    { "src": "/favicon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ]
+}

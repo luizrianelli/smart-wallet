@@ -32,7 +32,7 @@ public class SecurityConfig {
         return http.csrf(c->c.disable())
             .sessionManagement(s->s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
             .authorizeHttpRequests(a->a
-                .requestMatchers(HttpMethod.GET,"/","/index.html","/assets/**","/favicon.svg").permitAll()
+                .requestMatchers(HttpMethod.GET,"/","/index.html","/assets/**","/favicon.svg","/manifest.webmanifest").permitAll()
                 .requestMatchers("/auth/cadastro","/auth/login").permitAll().anyRequest().authenticated())
             .oauth2ResourceServer(o->o.jwt(j->{})).build();
     }

@@ -19,6 +19,7 @@ O repositório não contém o volume MySQL nem um backup dos dados financeiros. 
 - O calendário e o calendário compacto na visão geral mostram as ocorrências. As listas têm ações de confirmação. Pagamentos repetidos não criam débitos duplicados.
 - O chat usa Gemini real e contexto restrito à conta autenticada. É somente consulta: não altera metas, despesas ou receitas. O histórico fica na memória da página.
 - Tema atual: azul/grafite com ícones SVG de vidro em tons neutros. Os arquivos de estilo são carregados em camadas; preserve a ordem dos links em `index.html`.
+- Interface responsiva: `assets/responsive.css` é a última camada de estilo. No celular (até 680px) o menu vira barra fixa no rodapé com rótulos curtos (`data-short` em `index.html`), as tabelas viram cartões até 950px (`labelCells` em `app.js`) e os diálogos abrem como folha inferior. O `manifest.webmanifest` permite instalar o app na tela inicial do celular.
 - O iniciador detecta alterações do código e reconstrói a imagem quando necessário. `.smart-wallet-launch.json` é estado local e não deve ser versionado.
 
 ## Verificação
