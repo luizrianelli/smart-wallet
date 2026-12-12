@@ -1,0 +1,24 @@
+# Blueprint do Render: publica o Smart Wallet como serviço web (plano gratuito).
+# O banco MySQL fica fora do Render (ex.: Aiven for MySQL, plano Free); preencha DB_URL, DB_USER e DB_PASSWORD no painel.
+services:
+  - type: web
+    name: smart-wallet
+    runtime: docker
+    plan: free
+    region: virginia
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /
+    autoDeploy: true
+    envVars:
+      - key: DB_URL
+        sync: false
+      - key: DB_USER
+        sync: false
+      - key: DB_PASSWORD
+        sync: false
+      - key: JWT_SECRET
+        generateValue: true
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: JAVA_TOOL_OPTIONS
+        value: -XX:MaxRAMPercentage=75 -XX:+UseSerialGC -Xss512k

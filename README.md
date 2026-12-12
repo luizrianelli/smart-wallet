@@ -80,6 +80,17 @@ As cinco seções usam ícones SVG com preenchimento translúcido, reflexos suav
 
 As telas preparadas para edição no Paper estão na pasta `paper`, com informações sobre o estado da importação em seu arquivo LEIA-ME. São cópias de design com dados fictícios, sem conexão com o banco.
 
+## Publicar na nuvem (link para o celular)
+
+O repositório traz um `render.yaml` para publicar no [Render](https://render.com) no plano gratuito, usando o `Dockerfile` (que também roda os testes no build).
+
+1. Crie um MySQL gratuito (por exemplo, Aiven for MySQL, plano Free) e anote host, porta, usuário e senha.
+2. No Render, crie um **Blueprint** apontando para este repositório.
+3. Preencha as variáveis: `DB_URL` = `jdbc:mysql://HOST:PORTA/defaultdb?sslMode=REQUIRED`, `DB_USER`, `DB_PASSWORD`. `JWT_SECRET` é gerado sozinho; `GEMINI_API_KEY` é opcional (sem ela, o chat e a análise ficam indisponíveis).
+4. Ao terminar o deploy, abra `https://smart-wallet-XXXX.onrender.com` no celular e use **Adicionar à tela inicial**.
+
+No plano gratuito o serviço dorme após 15 minutos sem uso; o primeiro acesso depois disso leva cerca de 1 minuto.
+
 ## Executar com Docker
 
 Requisitos: Docker Engine com Docker Compose.
