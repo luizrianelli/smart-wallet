@@ -103,3 +103,14 @@ button,a,input,select,textarea{-webkit-tap-highlight-color:transparent}
 @media (display-mode:standalone){
   body{overscroll-behavior-y:none}
 }
+
+/* ---------- Segurança da conta ---------- */
+.account-security{background:none;border:0;font-size:15px;line-height:1;padding:6px;border-radius:8px;cursor:pointer;opacity:.85}
+.account-security:hover,.account-security:focus-visible{opacity:1;background:#ffffff14}
+#security-dialog{max-height:90vh;max-height:90dvh;overflow:auto}
+.security-section{display:grid;gap:10px;margin-top:18px;padding-top:16px;border-top:1px solid #e6ecf2}
+.security-section h3{margin:0;font-size:15px}
+.security-section .dialog-actions{margin-top:2px}
+.danger-zone h3{color:var(--danger,#c2410c)}
+#mobile-security{margin-left:auto}
+.security-section .dialog-actions{position:static;background:none;padding-bottom:0}

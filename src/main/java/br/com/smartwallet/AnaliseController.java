@@ -8,9 +8,11 @@ import org.springframework.web.bind.annotation.*;
 @RestController
 public class AnaliseController {
     private final AnaliseService service;
-    public AnaliseController(AnaliseService service) { this.service=service; }
+    private final ProtecaoAbuso protecao;
+    public AnaliseController(AnaliseService service,ProtecaoAbuso protecao) { this.service=service;this.protecao=protecao; }
     @GetMapping("/analise-financeira/{mes}")
     public ResponseEntity<AnaliseService.Resultado> analisar(@AuthenticationPrincipal Jwt jwt,@PathVariable String mes) {
+        protecao.usoDaIa(WalletController.user(jwt));
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(service.analisar(WalletController.user(jwt),mes));
     }
 }

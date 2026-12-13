@@ -16,9 +16,11 @@ public class ChatConsultaController {
     public record Pergunta(@NotBlank @Size(max=2000) String mensagem,@Size(max=12) List<@NotNull @Valid Historico> historico) {}
     public record Resposta(String resposta,String referencia,BigDecimal saldoConsultado,Instant respondidaEm) {}
     private final ChatConsultaService service;
-    public ChatConsultaController(ChatConsultaService service){this.service=service;}
+    private final ProtecaoAbuso protecao;
+    public ChatConsultaController(ChatConsultaService service,ProtecaoAbuso protecao){this.service=service;this.protecao=protecao;}
     @PostMapping("/chat/consulta")
     public Resposta responder(@AuthenticationPrincipal Jwt jwt,@Valid @RequestBody Pergunta pergunta){
+        protecao.usoDaIa(WalletController.user(jwt));
         return service.responder(WalletController.user(jwt),pergunta);
     }
 }

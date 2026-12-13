@@ -9,3 +9,8 @@ spring:
 app:
   jwt-secret: test-only-secret-with-at-least-32-bytes-never-use-in-production
   gemini-key: test
+  seguranca:
+    login-por-ip: 100000
+    cadastro-por-ip: 100000
+    falhas-por-conta: 5
+    ia-por-usuario: 100000
