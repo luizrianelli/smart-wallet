@@ -82,6 +82,7 @@ function toast(message) { clearTimeout(toastTimer); showMessage('toast',message)
 function busy(form, active, label) { const button=form.querySelector('[type="submit"]'); if(active) button.dataset.label=button.textContent; button.disabled=active; button.textContent=active?label:(button.dataset.label || button.textContent); }
 function sessionSave(value) { session=value; try { if(value) sessionStorage.setItem('smart-wallet-session',JSON.stringify(value)); else sessionStorage.removeItem('smart-wallet-session'); } catch { /* Sessão em memória se armazenamento indisponível. */ } }
 function signOut(message) {
+  document.body.classList.remove('menu-open');$('menu-backdrop').hidden=true;
   sessionSave(null); ++loadVersion; ++analysisVersion; expenses=[]; goals=[]; incomes=[]; summary=null; calendarRows=[];calendarDay=null;paymentSelection=null;renderCalendar(); contributionGoal=null; loaded=false;
   document.querySelectorAll('dialog[open]').forEach(dialog=>dialog.close());
   $('wallet-screen').hidden=true; $('auth-screen').hidden=false; $('auth-password').value='';
@@ -148,14 +149,27 @@ function enterWallet() {
   resetAnalysis(); resetChat(); setView('overview'); loadData();
 }
 $('logout').addEventListener('click',()=>signOut());
-$('mobile-logout').addEventListener('click',()=>signOut());
+const menuToggle=$('menu-toggle');
+function setMenu(open){
+  document.body.classList.toggle('menu-open',open);menuToggle.setAttribute('aria-expanded',String(open));
+  menuToggle.setAttribute('aria-label',open?'Fechar menu':'Abrir menu');$('menu-backdrop').hidden=!open;
+  if(open)setTimeout(()=>(document.querySelector('.sidebar .nav-item.active')||document.querySelector('.sidebar .nav-item'))?.focus(),50);
+}
+const menuOpen=()=>document.body.classList.contains('menu-open');
+menuToggle.addEventListener('click',()=>setMenu(!menuOpen()));
+$('menu-close').addEventListener('click',()=>{setMenu(false);menuToggle.focus();});
+$('menu-backdrop').addEventListener('click',()=>setMenu(false));
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&menuOpen()){setMenu(false);menuToggle.focus();}});
+document.querySelectorAll('.sidebar [data-view]').forEach(b=>b.addEventListener('click',()=>{if(menuOpen())setMenu(false);}));
+window.matchMedia?.('(min-width: 681px)').addEventListener?.('change',e=>{if(e.matches)setMenu(false);});
+$('menu-logout').addEventListener('click',()=>{setMenu(false);signOut();});
 function openSecurity(){
   ['password-current','password-new','password-repeat','delete-account-password','delete-account-confirm'].forEach(id=>$(id).value='');
   ['password-error','signout-all-error','delete-account-error'].forEach(id=>showMessage(id,''));renderRules($('change-rules'),'');
   $('security-email').textContent=session?.email||'';$('security-dialog').showModal();
 }
 $('account-security').addEventListener('click',openSecurity);
-$('mobile-security').addEventListener('click',openSecurity);
+$('menu-security').addEventListener('click',()=>{setMenu(false);openSecurity();});
 $('password-form').addEventListener('submit',async e=>{
   e.preventDefault();showMessage('password-error','');
   const atual=$('password-current').value,nova=$('password-new').value;

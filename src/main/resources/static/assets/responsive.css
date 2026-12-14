@@ -2,6 +2,7 @@
    diálogos em folha inferior) sem alterar o layout de desktop. */
 
 .nav-label{font-style:normal}
+.menu-toggle,.menu-close,.menu-actions,.bottom-nav,.menu-backdrop{display:none}
 html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 button,a,input,select,textarea{-webkit-tap-highlight-color:transparent}
 
@@ -39,22 +40,51 @@ button,a,input,select,textarea{-webkit-tap-highlight-color:transparent}
 
 /* ---------- Celular ---------- */
 @media (max-width:680px){
-  /* Barra de navegação fixa no rodapé, ao alcance do polegar */
+  /* Menu lateral (☰) com todas as seções + barra inferior só com os atalhos principais */
   .app-layout{display:block}
   .workspace{min-height:100vh;min-height:100dvh;padding-bottom:calc(76px + env(safe-area-inset-bottom))}
-  .sidebar,.sidebar.sidebar{position:fixed;top:auto;left:0;right:0;bottom:0;z-index:60;height:auto;
-    padding:6px max(6px,env(safe-area-inset-left)) calc(6px + env(safe-area-inset-bottom)) max(6px,env(safe-area-inset-right));
-    border-right:0;border-bottom:0;border-top:1px solid #2a3e52;background:#0e1b2ef2;
-    -webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);box-shadow:0 -8px 30px #06122426}
-  .sidebar nav,.sidebar.sidebar nav{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:2px;flex-direction:row}
-  .sidebar .nav-item,.nav-item{min-height:56px;padding:5px 0 4px;gap:4px;flex-direction:column;justify-content:center;align-items:center;
-    border-radius:12px;font-size:10px;line-height:1.1;text-align:center;white-space:nowrap;min-width:0}
-  .sidebar .nav-item>span,.nav-item>span{width:32px;height:32px;border-radius:10px}
-  .sidebar .nav-item .icon,.nav-item .icon{width:19px;height:19px}
-  .nav-item.active,.sidebar .nav-item.active{box-shadow:none;background:#ffffff0f;border-color:transparent}
-  .nav-item.active .nav-label::after{color:#7be3ce}
-  .nav-label{font-size:0;letter-spacing:0;display:block;max-width:100%;overflow:hidden}
-  .nav-label::after{content:attr(data-short);font-size:10px;font-weight:550}
+  .app-layout .sidebar{position:fixed;top:0;left:0;bottom:0;right:auto;z-index:80;width:min(84vw,320px);height:100%;height:100dvh;
+    display:flex;flex-direction:column;overflow-y:auto;overscroll-behavior:contain;
+    padding:calc(16px + env(safe-area-inset-top)) 14px calc(16px + env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left));
+    border:0;border-right:1px solid #26344a;background:#101c2f;box-shadow:16px 0 40px #06122455;
+    transform:translateX(-104%);visibility:hidden;transition:transform .26s ease,visibility 0s linear .26s}
+  body.menu-open .app-layout .sidebar{transform:none;visibility:visible;transition:transform .26s ease}
+  body.menu-open{overflow:hidden}
+  .menu-backdrop{display:block;position:fixed;inset:0;z-index:70;background:#06122480;-webkit-backdrop-filter:blur(2px);backdrop-filter:blur(2px)}
+  .menu-backdrop[hidden]{display:none}
+  .menu-close{display:grid;place-items:center;position:absolute;top:calc(12px + env(safe-area-inset-top));right:10px;width:40px;height:40px;
+    border:0;border-radius:12px;background:#ffffff0f;color:#c9d6e3;font-size:24px;line-height:1;cursor:pointer}
+  .app-layout .sidebar .brand{display:flex;margin:4px 0 26px 6px;font-size:20px}
+  .app-layout .sidebar .nav-caption{display:block;margin:0 10px 10px}
+  .app-layout .sidebar nav{display:flex;flex-direction:column;gap:4px}
+  .app-layout .sidebar .nav-item{flex-direction:row;justify-content:flex-start;align-items:center;min-height:50px;padding:6px 10px;gap:12px;
+    font-size:14px;line-height:1.2;text-align:left;white-space:nowrap;border-radius:12px}
+  .app-layout .sidebar .nav-item>span{width:34px;height:34px;border-radius:10px;flex:none}
+  .app-layout .sidebar .nav-item .icon{width:19px;height:19px}
+  .app-layout .sidebar .nav-item.active{background:#ffffff12;box-shadow:none}
+  .app-layout .sidebar .sidebar-tip{display:none}
+  .app-layout .sidebar .account{display:flex;margin-top:auto;padding-top:18px}
+  .app-layout .sidebar .account-security,.app-layout .sidebar #logout{display:none}
+  .menu-actions{display:grid;gap:6px;margin-top:12px}
+  .menu-actions button{display:flex;align-items:center;gap:12px;min-height:46px;padding:8px 12px;border:1px solid #2c3b4e;border-radius:12px;
+    background:#ffffff08;color:#dbe6f1;font:inherit;font-size:14px;text-align:left;cursor:pointer}
+  .menu-actions button span{width:22px;text-align:center}
+  #menu-logout{color:#ffb4a2}
+
+  .bottom-nav{position:fixed;left:0;right:0;bottom:0;z-index:60;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;
+    padding:6px max(14px,env(safe-area-inset-left)) calc(6px + env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-right));
+    border-top:1px solid #2a3e52;background:#0e1b2ef2;-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);box-shadow:0 -8px 30px #06122426}
+  .bottom-nav button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-height:56px;padding:4px;
+    border:0;border-radius:14px;background:none;color:#9fb2c6;font:inherit;font-size:11px;font-weight:600;cursor:pointer}
+  .bottom-nav button>span{display:grid;place-items:center;width:30px;height:30px}
+  .bottom-nav .icon{width:21px;height:21px}
+  .bottom-nav button.active{color:#7be3ce;background:#ffffff0f}
+
+  .menu-toggle{display:inline-grid;align-content:center;gap:5px;order:-1;width:44px;height:44px;padding:0 11px;margin-left:-8px;
+    border:0;border-radius:12px;background:transparent;cursor:pointer}
+  .menu-toggle span{display:block;height:2px;border-radius:2px;background:#16324a}
+  .menu-toggle:focus-visible{outline:2px solid #14866d;outline-offset:2px}
+  .topbar .mobile-brand{margin-left:auto;display:flex}
 
   /* Topo fixo e compacto, respeitando o notch */
   .topbar{position:sticky;top:0;z-index:40;height:auto;min-height:56px;padding:calc(8px + env(safe-area-inset-top)) 16px 8px;
@@ -92,8 +122,6 @@ button,a,input,select,textarea{-webkit-tap-highlight-color:transparent}
 }
 
 @media (max-width:370px){
-  .nav-label::after{font-size:9px}
-  .sidebar .nav-item>span,.nav-item>span{width:29px;height:29px}
   .page-heading h1{font-size:24px}
   .stats-grid{grid-template-columns:1fr}
   .stat-card.featured{grid-column:auto}
@@ -112,7 +140,6 @@ button,a,input,select,textarea{-webkit-tap-highlight-color:transparent}
 .security-section h3{margin:0;font-size:15px}
 .security-section .dialog-actions{margin-top:2px}
 .danger-zone h3{color:var(--danger,#c2410c)}
-#mobile-security{margin-left:auto}
 .security-section .dialog-actions{position:static;background:none;padding-bottom:0}
 .password-rules{list-style:none;margin:6px 0 0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:4px 12px;font-size:12px;color:#7d8fa3}
 .password-rules li{display:flex;align-items:center;gap:6px}
