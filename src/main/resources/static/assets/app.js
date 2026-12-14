@@ -67,9 +67,9 @@ const pageInfo = {
 };
 
 function text(tag, value, className) { const el = document.createElement(tag); el.textContent = value; if(className) el.className = className; return el; }
-function icon(name) { const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');svg.setAttribute('class','icon');svg.setAttribute('aria-hidden','true');const use=document.createElementNS('http://www.w3.org/2000/svg','use');use.setAttribute('href',`/assets/icons.svg#${name}`);svg.append(use);return svg; }
+function icon(name) { const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');svg.setAttribute('class','icon');svg.setAttribute('aria-hidden','true');const use=document.createElementNS('http://www.w3.org/2000/svg','use');use.setAttribute('href',`/assets/icons.svg?v=2#${name}`);svg.append(use);return svg; }
 document.querySelectorAll('[data-icon]').forEach(el=>el.replaceChildren(icon(el.dataset.icon)));
-document.querySelectorAll('[data-view]').forEach(el=>el.querySelector('span').replaceChildren(icon(({overview:'overview',calendar:'calendar',expenses:'expense',income:'income',goals:'target',analysis:'sparkles',chat:'chat'})[el.dataset.view])));
+document.querySelectorAll('[data-view]').forEach(el=>el.querySelector('span').replaceChildren(icon(({overview:'nav-overview',calendar:'nav-calendar',expenses:'nav-expense',income:'nav-income',goals:'nav-route',analysis:'nav-brain',chat:'nav-chat'})[el.dataset.view])));
 $('logout').replaceChildren(icon('logout'));
 document.querySelectorAll('.close-dialog:not(.secondary)').forEach(b=>b.replaceChildren(icon('close')));
 document.querySelectorAll('[data-summary-target]').forEach(b=>b.addEventListener('click',()=>setView(b.dataset.summaryTarget)));

@@ -146,3 +146,11 @@ button,a,input,select,textarea{-webkit-tap-highlight-color:transparent}
 .password-rules li::before{content:'○';font-size:11px;width:12px;text-align:center}
 .password-rules li.ok{color:#14866d}
 .password-rules li.ok::before{content:'✓';font-weight:700}
+
+/* ---------- Ícones das abas: só o traço, sem caixa ---------- */
+.app-layout .sidebar .nav-item>span,.app-layout .sidebar .nav-item.active>span,.bottom-nav button>span{
+  background:none!important;border:0!important;box-shadow:none!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important;color:inherit}
+.app-layout .sidebar .nav-item>span::before,.app-layout .sidebar .nav-item>span::after{content:none!important}
+.app-layout .sidebar .nav-item .icon,.bottom-nav .icon{fill:none!important;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;filter:none!important}
+.app-layout .sidebar .nav-item.active>span{color:#7be3ce}
+.app-layout .sidebar .nav-item .icon{width:21px;height:21px}
