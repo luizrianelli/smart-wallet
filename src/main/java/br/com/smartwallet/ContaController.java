@@ -46,8 +46,7 @@ public class ContaController {
     public Dtos.Token trocarSenha(@AuthenticationPrincipal Jwt jwt,@Valid @RequestBody Dtos.TrocaSenha input,HttpServletRequest request) {
         Usuario u=usuario(jwt);
         confirmarSenha(u,input.senhaAtual(),request);
-        if(AuthController.senhaLongaDemais(input.novaSenha()))
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"A nova senha deve ter no máximo 72 bytes UTF-8.");
+        RegraSenha.exigirForte(input.novaSenha());
         if(passwords.matches(input.novaSenha(),u.senhaHash))
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"A nova senha precisa ser diferente da atual.");
         u.senhaHash=passwords.encode(input.novaSenha());

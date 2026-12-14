@@ -30,8 +30,7 @@ public class AuthController {
     @PostMapping("/cadastro")
     public ResponseEntity<Dtos.Token> cadastrar(@Valid @RequestBody Dtos.Cadastro input,HttpServletRequest request) {
         protecao.tentativaDeCadastro(request.getRemoteAddr());
-        if(senhaLongaDemais(input.senha()))
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Senha deve ter no máximo 72 bytes UTF-8.");
+        RegraSenha.exigirForte(input.senha());
         String email=normalizarEmail(input.email());
         if(usuarios.findByEmail(email).isPresent()) throw new ResponseStatusException(HttpStatus.CONFLICT,"E-mail já cadastrado.");
         Usuario u=new Usuario();u.nome=input.nome().trim();u.email=email;u.senhaHash=passwords.encode(input.senha());

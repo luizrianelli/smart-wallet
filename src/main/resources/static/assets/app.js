@@ -114,20 +114,26 @@ async function api(path, {method='GET',body,publicRequest=false}={}) {
 function setAuthMode(mode) {
   authMode=mode; const register=mode==='register';
   $('login-tab').setAttribute('aria-selected',String(!register)); $('register-tab').setAttribute('aria-selected',String(register));
-  $('name-field').hidden=!register; $('auth-name').required=register; $('auth-password').minLength=register?12:1;
+  $('name-field').hidden=!register; $('auth-name').required=register; $('auth-password').minLength=1;
   $('auth-password').autocomplete=register?'new-password':'current-password'; $('password-hint').hidden=!register;
   $('auth-title').textContent=register?'Seu próximo passo começa aqui.':'Bom ter você por aqui.';
   $('auth-description').textContent=register?'Crie sua carteira e organize tudo em um só lugar.':'Entre para acompanhar seus próximos passos.';
   $('auth-submit').textContent=register?'Criar minha carteira ↗':'Entrar na minha carteira ↗';
   showMessage('auth-error','');
 }
+const PASSWORD_RULE='A senha precisa ter pelo menos 8 caracteres, com letra maiúscula, letra minúscula, número e símbolo (ex.: ! @ # $ %).';
+function passwordChecks(v){return {len:[...v].length>=8,upper:/\p{Lu}/u.test(v),lower:/\p{Ll}/u.test(v),digit:/\d/.test(v),symbol:/[^\p{L}\p{N}\s]/u.test(v)};}
+function strongPassword(v){return Object.values(passwordChecks(v)).every(Boolean)&&new TextEncoder().encode(v).length<=72;}
+function renderRules(list,v){const c=passwordChecks(v);list.querySelectorAll('li').forEach(li=>li.classList.toggle('ok',c[li.dataset.rule]));}
+$('auth-password').addEventListener('input',()=>renderRules($('register-rules'),$('auth-password').value));
+$('password-new').addEventListener('input',()=>renderRules($('change-rules'),$('password-new').value));
 $('login-tab').addEventListener('click',()=>setAuthMode('login'));
 $('register-tab').addEventListener('click',()=>setAuthMode('register'));
 document.querySelector('.auth-tabs').addEventListener('keydown',e=>{ if(['ArrowLeft','ArrowRight'].includes(e.key)){e.preventDefault();setAuthMode(authMode==='login'?'register':'login');$(authMode==='login'?'login-tab':'register-tab').focus();} });
 $('toggle-password').addEventListener('click',()=>{const show=$('auth-password').type==='password';$('auth-password').type=show?'text':'password';$('toggle-password').textContent=show?'Ocultar':'Mostrar';$('toggle-password').setAttribute('aria-label',show?'Ocultar senha':'Mostrar senha');});
 $('auth-form').addEventListener('submit',async e=>{
   e.preventDefault(); showMessage('auth-error',''); const register=authMode==='register';
-  if(register&&new TextEncoder().encode($('auth-password').value).length>72){showMessage('auth-error','Use uma senha de até 72 bytes; caracteres acentuados podem ocupar mais de um byte.');return;}
+  if(register&&!strongPassword($('auth-password').value)){showMessage('auth-error',PASSWORD_RULE);$('auth-password').focus();return;}
   const email=$('auth-email').value.trim(); const body={email,senha:$('auth-password').value}; if(register) body.nome=$('auth-name').value.trim();
   busy(e.target,true,register?'Criando sua carteira…':'Entrando…');
   try { const result=await api(register?'/auth/cadastro':'/auth/login',{method:'POST',body,publicRequest:true}); sessionSave({...result,email,nome:register?body.nome:email.split('@')[0],expiresAt:Date.now()+result.expiresIn*1000}); $('auth-password').value=''; enterWallet(); }
@@ -145,7 +151,7 @@ $('logout').addEventListener('click',()=>signOut());
 $('mobile-logout').addEventListener('click',()=>signOut());
 function openSecurity(){
   ['password-current','password-new','password-repeat','delete-account-password','delete-account-confirm'].forEach(id=>$(id).value='');
-  ['password-error','signout-all-error','delete-account-error'].forEach(id=>showMessage(id,''));
+  ['password-error','signout-all-error','delete-account-error'].forEach(id=>showMessage(id,''));renderRules($('change-rules'),'');
   $('security-email').textContent=session?.email||'';$('security-dialog').showModal();
 }
 $('account-security').addEventListener('click',openSecurity);
@@ -154,7 +160,7 @@ $('password-form').addEventListener('submit',async e=>{
   e.preventDefault();showMessage('password-error','');
   const atual=$('password-current').value,nova=$('password-new').value;
   if(nova!==$('password-repeat').value){showMessage('password-error','As duas novas senhas não são iguais.');return;}
-  if(new TextEncoder().encode(nova).length>72){showMessage('password-error','Use uma senha de até 72 bytes; caracteres acentuados podem ocupar mais de um byte.');return;}
+  if(!strongPassword(nova)){showMessage('password-error',PASSWORD_RULE);return;}
   busy(e.target,true,'Trocando…');
   try{const result=await api('/conta/senha',{method:'PUT',body:{senhaAtual:atual,novaSenha:nova}});sessionSave({...session,...result,expiresAt:Date.now()+result.expiresIn*1000});$('security-dialog').close();toast('Senha trocada. Os outros aparelhos saíram da conta.');}
   catch(err){if(!(err instanceof StaleRequest))showMessage('password-error',err.message);}finally{busy(e.target,false);}

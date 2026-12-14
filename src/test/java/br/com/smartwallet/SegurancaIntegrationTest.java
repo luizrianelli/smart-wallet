@@ -126,6 +126,22 @@ class SegurancaIntegrationTest {
             .content("{\"mensagem\":\""+"a".repeat(300_000)+"\"}")).andExpect(status().isPayloadTooLarge());
     }
 
+    @Test void senhaPrecisaSerForte() throws Exception {
+        for(String fraca:new String[]{"Ab1!xyz","abcdef1!","ABCDEF1!","Abcdefg!","Abcdefg1"}) {
+            String json=mapper.writeValueAsString(new Dtos.Cadastro("Teste","fraca-"+fraca.length()+"@example.com",fraca));
+            mvc.perform(post("/auth/cadastro").contentType(MediaType.APPLICATION_JSON).content(json))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("detail").value(RegraSenha.MENSAGEM));
+        }
+        String json=mapper.writeValueAsString(new Dtos.Cadastro("Teste","forte-8@example.com","Ab1!cdef"));
+        mvc.perform(post("/auth/cadastro").contentType(MediaType.APPLICATION_JSON).content(json)).andExpect(status().isCreated());
+        String token=cadastro("troca-fraca@example.com");
+        mvc.perform(put("/conta/senha").header("Authorization",token).contentType(MediaType.APPLICATION_JSON)
+            .content("{\"senhaAtual\":\""+SENHA+"\",\"novaSenha\":\"semsimbolo123\"}"))
+            .andExpect(status().isBadRequest());
+        assertThat(RegraSenha.forte("Ção1!abc")).isTrue();
+    }
+
     @Test void limitadorRespeitaJanelaDeslizante() {
         AtomicLong agora=new AtomicLong(0);
         LimitadorTentativas limitador=new LimitadorTentativas(agora::get);

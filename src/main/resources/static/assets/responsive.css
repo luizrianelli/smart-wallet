@@ -114,3 +114,8 @@ button,a,input,select,textarea{-webkit-tap-highlight-color:transparent}
 .danger-zone h3{color:var(--danger,#c2410c)}
 #mobile-security{margin-left:auto}
 .security-section .dialog-actions{position:static;background:none;padding-bottom:0}
+.password-rules{list-style:none;margin:6px 0 0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:4px 12px;font-size:12px;color:#7d8fa3}
+.password-rules li{display:flex;align-items:center;gap:6px}
+.password-rules li::before{content:'○';font-size:11px;width:12px;text-align:center}
+.password-rules li.ok{color:#14866d}
+.password-rules li.ok::before{content:'✓';font-weight:700}
