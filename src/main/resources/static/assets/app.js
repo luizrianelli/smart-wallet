@@ -327,11 +327,19 @@ function openExpense(expense) {
   const selectedMonth=$('month').value;
   $('expense-date').max=today();$('expense-date').value=expense?.data||(selectedMonth<today().slice(0,7)?selectedMonth+'-01':today());$('expense-category').value=expense?.categoria||'';showMessage('expense-error','');$('expense-dialog').showModal();
   $('expense-kind').value=expense?'PAGA':'UNICA';updateExpenseKind();
-  $('expense-category').setAttribute('list','categories');$('expense-description').placeholder='Ex.: compras no mercado';$('expense-form').querySelector('[type="submit"]').textContent='Salvar despesa';
+  renderCategoryChips('expense');$('expense-description').placeholder='Ex.: compras no mercado';$('expense-form').querySelector('[type="submit"]').textContent='Salvar despesa';
 }
+const CATEGORY_OPTIONS={expense:['Academia','Assinatura','Lazer','Mercado','Comida'],income:['Salário','Bônus']};
+function syncCategoryChips(){const v=$('expense-category').value.trim().toLowerCase();$('category-chips').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b.textContent.toLowerCase()===v)));}
+function renderCategoryChips(type){
+  $('category-chips').replaceChildren(...CATEGORY_OPTIONS[type].map(name=>{const b=document.createElement('button');b.type='button';b.className='category-option';b.textContent=name;
+    b.addEventListener('click',()=>{$('expense-category').value=name;$('expense-category').setCustomValidity('');syncCategoryChips();});return b;}));
+  syncCategoryChips();
+}
+$('expense-category').addEventListener('input',syncCategoryChips);
 function openIncome(income) {
   openExpense(income);movementType='income';$('expense-scheduling').hidden=true;$('income-scheduling').hidden=!!income;$('income-kind').value='RECEBIDA';$('movement-description-label').hidden=false;$('expense-description').required=true;updateExpenseKind();$('expense-dialog-title').textContent=income?'Editar receita':'Nova receita';
-  $('expense-category').setAttribute('list','income-categories');$('expense-description').placeholder='Ex.: salário de novembro';$('expense-form').querySelector('[type="submit"]').textContent='Salvar receita';
+  renderCategoryChips('income');$('expense-description').placeholder='Ex.: salário de novembro';$('expense-form').querySelector('[type="submit"]').textContent='Salvar receita';
 }
 function openBalance() {
   if(!summary)return;setCurrency('balance-value',summary.saldoInicial);showMessage('balance-error','');$('balance-dialog').showModal();

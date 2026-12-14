@@ -157,3 +157,11 @@ button,a,input,select,textarea{-webkit-tap-highlight-color:transparent}
 
 /* Logo no topo claro do celular: só a carteira, na mesma cor do texto, sem o quadrado escuro */
 .mobile-brand .brand-mark{fill:none;stroke:currentColor;stroke-width:3.2;stroke-linecap:round;stroke-linejoin:round;flex:none;filter:none}
+
+/* Categorias sugeridas: toque para preencher */
+.category-chips{display:flex;flex-wrap:wrap;gap:8px;margin:-4px 0 6px}
+.category-option{min-height:36px;padding:7px 14px;border:1px solid #d6e0ea;border-radius:999px;background:#f7f9fc;color:#294b61;
+  font:inherit;font-size:13px;font-weight:550;cursor:pointer;transition:background .15s,border-color .15s}
+.category-option:hover{border-color:#9cc9bd;background:#eef8f5}
+.category-option[aria-pressed="true"]{border-color:#14866d;background:#e3f5ef;color:#0f6b56}
+.category-option:focus-visible{outline:2px solid #14866d;outline-offset:2px}
