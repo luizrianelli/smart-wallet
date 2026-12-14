@@ -119,7 +119,7 @@ function setAuthMode(mode) {
   $('auth-password').autocomplete=register?'new-password':'current-password'; $('password-hint').hidden=!register;
   $('auth-title').textContent=register?'Seu próximo passo começa aqui.':'Bom ter você por aqui.';
   $('auth-description').textContent=register?'Crie sua carteira e organize tudo em um só lugar.':'Entre para acompanhar seus próximos passos.';
-  $('auth-submit').textContent=register?'Criar minha carteira ↗':'Entrar na minha carteira ↗';
+  $('auth-submit').textContent=register?'Criar minha carteira':'Entrar na minha carteira';
   showMessage('auth-error','');
 }
 const PASSWORD_RULE='A senha precisa ter pelo menos 8 caracteres, com letra maiúscula, letra minúscula, número e símbolo (ex.: ! @ # $ %).';
@@ -304,7 +304,7 @@ function renderGoals() {
   });
 }
 
-function resetAnalysis() {++analysisVersion;$('analysis-result').hidden=true;showMessage('analysis-status','');$('generate-analysis').textContent='Gerar minha análise ↗';$('generate-analysis').disabled=!loaded||!expenses.length;}
+function resetAnalysis() {++analysisVersion;$('analysis-result').hidden=true;showMessage('analysis-status','');$('generate-analysis').textContent='Gerar minha análise';$('generate-analysis').disabled=!loaded||!expenses.length;}
 $('generate-analysis').addEventListener('click',async()=>{
   const version=++analysisVersion,month=$('month').value,button=$('generate-analysis');button.disabled=true;button.textContent='Preparando sua análise…';
   showMessage('analysis-status','Estamos olhando para suas despesas. Isso pode levar cerca de um minuto.');$('analysis-result').hidden=true;
@@ -315,7 +315,7 @@ $('generate-analysis').addEventListener('click',async()=>{
     const target=$('advice-list');target.replaceChildren();result.conselho.mudancas.forEach((advice,i)=>{const card=text('article','','advice-card'),top=text('div','','advice-top');top.append(text('span',String(i+1).padStart(2,'0'),'advice-number'),text('span',advice.categoria,'category-chip'));card.append(top,text('h3','O que observamos'),text('p',advice.diagnostico),text('h3','Seu próximo passo'),text('p',advice.acao,'action-copy'));target.append(card);});
     $('analysis-result').hidden=false;showMessage('analysis-status','');
   } catch(err){if(!(err instanceof StaleRequest)&&version===analysisVersion)showMessage('analysis-status',err.message);}
-  finally {if(version===analysisVersion){button.disabled=!expenses.length;button.textContent='Consultar minha análise ↗';}}
+  finally {if(version===analysisVersion){button.disabled=!expenses.length;button.textContent='Consultar minha análise';}}
 });
 
 function openExpense(expense) {
@@ -396,7 +396,7 @@ function renderChat() {
 function resetChat() {
   ++chatSequence;chatHistory=[];chatBusy=false;renderChat();$('chat-input').value='';$('chat-input').disabled=false;
   $('chat-submit').disabled=false;$('chat-clear').disabled=false;$('chat-thinking').hidden=true;$('chat-context').hidden=true;
-  $('chat-submit').textContent='Enviar mensagem ↗';showMessage('chat-error','');
+  $('chat-submit').textContent='Enviar mensagem';showMessage('chat-error','');
 }
 $('chat-clear').addEventListener('click',()=>{if(!chatBusy){resetChat();$('chat-input').focus();}});
 document.querySelectorAll('[data-chat-prompt]').forEach(button=>button.addEventListener('click',()=>{if(chatBusy)return;$('chat-input').value=button.dataset.chatPrompt;$('chat-input').focus();}));
@@ -415,7 +415,7 @@ $('chat-form').addEventListener('submit',async event=>{
     const reference=new Intl.DateTimeFormat('pt-BR',{month:'long',year:'numeric'}).format(new Date(result.referencia+'-15T12:00:00'));
     showMessage('chat-context',`Saldo consultado: ${money(result.saldoConsultado)} · Referência: ${reference}`);
   }catch(error){if(sequence===chatSequence&&!(error instanceof StaleRequest)){chatHistory.pop();renderChat();showMessage('chat-error',error.message);}}
-  finally {if(sequence===chatSequence){chatBusy=false;$('chat-input').disabled=false;$('chat-submit').disabled=false;$('chat-clear').disabled=false;$('chat-submit').textContent='Enviar mensagem ↗';$('chat-thinking').hidden=true;if(view==='chat')$('chat-input').focus();}}
+  finally {if(sequence===chatSequence){chatBusy=false;$('chat-input').disabled=false;$('chat-submit').disabled=false;$('chat-clear').disabled=false;$('chat-submit').textContent='Enviar mensagem';$('chat-thinking').hidden=true;if(view==='chat')$('chat-input').focus();}}
 });
 let calendarRows=[],calendarDay=null,paymentSelection=null;
 function updateExpenseKind(){
