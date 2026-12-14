@@ -67,7 +67,7 @@ const pageInfo = {
 };
 
 function text(tag, value, className) { const el = document.createElement(tag); el.textContent = value; if(className) el.className = className; return el; }
-function icon(name) { const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');svg.setAttribute('class','icon');svg.setAttribute('aria-hidden','true');const use=document.createElementNS('http://www.w3.org/2000/svg','use');use.setAttribute('href',`/assets/icons.svg?v=3#${name}`);svg.append(use);return svg; }
+function icon(name) { const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');svg.setAttribute('class','icon');svg.setAttribute('aria-hidden','true');const use=document.createElementNS('http://www.w3.org/2000/svg','use');use.setAttribute('href',`/assets/icons.svg?v=4#${name}`);svg.append(use);return svg; }
 document.querySelectorAll('[data-icon]').forEach(el=>el.replaceChildren(icon(el.dataset.icon)));
 document.querySelectorAll('[data-view]').forEach(el=>el.querySelector('span').replaceChildren(icon(({overview:'nav-overview',calendar:'nav-calendar',expenses:'nav-expense',income:'nav-income',goals:'nav-route',analysis:'nav-brain',chat:'nav-chat'})[el.dataset.view])));
 $('logout').replaceChildren(icon('logout'));
@@ -224,6 +224,7 @@ function render() {
   const cents=expenses.reduce((sum,e)=>sum+Math.round(Number(e.valor)*100),0);
   $('stat-total').textContent=summary?(Number(summary.despesas)>0?'− ':'')+money(summary.despesas):'—'; $('stat-count').textContent=loaded?String(expenses.length):'—';
   $('stat-balance').textContent=summary?money(summary.saldoDisponivel):'—';
+  document.querySelector('.stats-grid')?.classList.toggle('is-loading',!summary);
   $('stat-balance').classList.toggle('negative-balance',!!summary&&Number(summary.saldoDisponivel)<0);
   $('stat-income').textContent=summary?(Number(summary.receitas)>0?'+ ':'')+money(summary.receitas):'—';
   $('balance-opening').textContent=summary?money(summary.saldoAbertura):'—';
