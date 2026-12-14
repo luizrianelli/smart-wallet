@@ -1,14 +1,12 @@
 package br.com.smartwallet;
 
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
-import java.net.URI;
 import java.nio.charset.StandardCharsets;
-import java.time.Instant;
 import java.util.Locale;
+import java.util.Optional;
 import org.springframework.http.*;
 import org.springframework.security.crypto.password.PasswordEncoder;
-import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
-import org.springframework.security.oauth2.jwt.*;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -16,33 +14,45 @@ import org.springframework.web.server.ResponseStatusException;
 public class AuthController {
     private final UsuarioRepository usuarios;
     private final PasswordEncoder passwords;
-    private final JwtEncoder jwt;
-    public AuthController(UsuarioRepository usuarios,PasswordEncoder passwords,JwtEncoder jwt) {
-        this.usuarios=usuarios;this.passwords=passwords;this.jwt=jwt;
+    private final Sessoes sessoes;
+    private final ProtecaoAbuso protecao;
+    /** Hash usado quando o e-mail não existe, para o login levar o mesmo tempo e não revelar contas. */
+    private final String hashFicticio;
+
+    public AuthController(UsuarioRepository usuarios,PasswordEncoder passwords,Sessoes sessoes,ProtecaoAbuso protecao) {
+        this.usuarios=usuarios;this.passwords=passwords;this.sessoes=sessoes;this.protecao=protecao;
+        this.hashFicticio=passwords.encode("hash-ficticio-para-tempo-constante");
     }
+
+    static String normalizarEmail(String email) { return email.trim().toLowerCase(Locale.ROOT); }
+    static boolean senhaLongaDemais(String senha) { return senha.getBytes(StandardCharsets.UTF_8).length>72; }
+
     @PostMapping("/cadastro")
-    public ResponseEntity<Dtos.Token> cadastrar(@Valid @RequestBody Dtos.Cadastro input) {
-        if(input.senha().getBytes(StandardCharsets.UTF_8).length>72)
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Senha deve ter no máximo 72 bytes UTF-8.");
-        String email=input.email().trim().toLowerCase(Locale.ROOT);
+    public ResponseEntity<Dtos.Token> cadastrar(@Valid @RequestBody Dtos.Cadastro input,HttpServletRequest request) {
+        protecao.tentativaDeCadastro(request.getRemoteAddr());
+        RegraSenha.exigirForte(input.senha());
+        String email=normalizarEmail(input.email());
         if(usuarios.findByEmail(email).isPresent()) throw new ResponseStatusException(HttpStatus.CONFLICT,"E-mail já cadastrado.");
         Usuario u=new Usuario();u.nome=input.nome().trim();u.email=email;u.senhaHash=passwords.encode(input.senha());
         usuarios.saveAndFlush(u);
-        return ResponseEntity.status(HttpStatus.CREATED).body(token(u));
+        return ResponseEntity.status(HttpStatus.CREATED).body(sessoes.emitir(u));
     }
+
     @PostMapping("/login")
-    public Dtos.Token login(@Valid @RequestBody Dtos.Login input) {
-        Usuario u=usuarios.findByEmail(input.email().trim().toLowerCase(Locale.ROOT))
-            .orElseThrow(()->new ResponseStatusException(HttpStatus.UNAUTHORIZED,"Credenciais inválidas."));
-        if(input.senha().getBytes(StandardCharsets.UTF_8).length>72 || !passwords.matches(input.senha(),u.senhaHash))
+    public Dtos.Token login(@Valid @RequestBody Dtos.Login input,HttpServletRequest request) {
+        String ip=request.getRemoteAddr();
+        protecao.tentativaDeLogin(ip);
+        String email=normalizarEmail(input.email());
+        protecao.exigirContaLiberada(email);
+        Optional<Usuario> encontrado=usuarios.findByEmail(email);
+        boolean confere=!senhaLongaDemais(input.senha())
+            && passwords.matches(input.senha(),encontrado.map(u->u.senhaHash).orElse(hashFicticio))
+            && encontrado.isPresent();
+        if(!confere) {
+            protecao.senhaErrada(email,ip);
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED,"Credenciais inválidas.");
-        return token(u);
-    }
-    private Dtos.Token token(Usuario u) {
-        Instant now=Instant.now();
-        JwtClaimsSet claims=JwtClaimsSet.builder().issuer("smart-wallet").subject(u.id.toString())
-            .issuedAt(now).expiresAt(now.plusSeconds(3600)).build();
-        String value=jwt.encode(JwtEncoderParameters.from(JwsHeader.with(MacAlgorithm.HS256).build(),claims)).getTokenValue();
-        return new Dtos.Token(value,"Bearer",3600);
+        }
+        protecao.senhaCorreta(email);
+        return sessoes.emitir(encontrado.get());
     }
 }
