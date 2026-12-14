@@ -6,8 +6,8 @@
   <meta name="theme-color" content="#0b1425"><meta name="description" content="Organize suas despesas, acompanhe suas metas e encontre maneiras de economizar com o Smart Wallet.">
   <title>Smart Wallet · Seu dinheiro, com clareza</title>
   <link rel="icon" href="/favicon.svg?v=2" type="image/svg+xml"><link rel="stylesheet" href="/assets/style.css?v=3"><link rel="stylesheet" href="/assets/theme.css?v=9"><link rel="stylesheet" href="/assets/glass.css?v=9"><link rel="stylesheet" href="/assets/chat.css?v=9">
-  <script src="/assets/app.js?v=14" type="module"></script>
-<link rel="stylesheet" href="/assets/calendar.css?v=9"><link rel="stylesheet" href="/assets/overview.css?v=10"><link rel="stylesheet" href="/assets/liquid.css?v=9"><link rel="stylesheet" href="/assets/responsive.css?v=5"></head>
+  <script src="/assets/app.js?v=15" type="module"></script>
+<link rel="stylesheet" href="/assets/calendar.css?v=9"><link rel="stylesheet" href="/assets/overview.css?v=10"><link rel="stylesheet" href="/assets/liquid.css?v=9"><link rel="stylesheet" href="/assets/responsive.css?v=6"></head>
 <body>
 <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
 <main id="auth-screen" class="auth-layout">
@@ -39,7 +39,7 @@
     <div class="menu-actions"><button id="menu-security" type="button"><span aria-hidden="true">🔒</span>Segurança da conta</button><button id="menu-logout" type="button"><span aria-hidden="true">↪</span>Sair da conta</button></div>
   </aside>
   <div id="menu-backdrop" class="menu-backdrop" hidden></div>
-  <div class="workspace"><header class="topbar"><button id="menu-toggle" class="menu-toggle" type="button" aria-label="Abrir menu" aria-expanded="false" aria-controls="app-menu"><span></span><span></span><span></span></button><div class="mobile-brand"><img src="/favicon.svg?v=2" alt="" width="28" height="28">Smart Wallet</div><span class="topbar-label">Um olhar mais leve para o seu dinheiro</span><span class="local-badge"><i></i> Sua carteira pessoal</span></header>
+  <div class="workspace"><header class="topbar"><button id="menu-toggle" class="menu-toggle" type="button" aria-label="Abrir menu" aria-expanded="false" aria-controls="app-menu"><span></span><span></span><span></span></button><div class="mobile-brand"><svg class="brand-mark" width="26" height="26" aria-hidden="true"><use href="/assets/icons.svg?v=3#logo-wallet"/></svg>Smart Wallet</div><span class="topbar-label">Um olhar mais leve para o seu dinheiro</span><span class="local-badge"><i></i> Sua carteira pessoal</span></header>
     <nav class="bottom-nav" aria-label="Atalhos"><button data-view="overview" type="button"><span aria-hidden="true">▦</span>Início</button><button data-view="expenses" type="button"><span aria-hidden="true">↔</span>Despesas</button></nav>
     <main class="content"><div class="page-heading"><div><p class="eyebrow" id="page-eyebrow">SEU DINHEIRO EM PERSPECTIVA</p><h1 id="page-title">Visão geral<span>.</span></h1><p id="page-description" class="muted">Um passo de cada vez, na direção dos seus planos.</p></div><div class="page-actions"><label class="month-picker">Mês de referência<input id="month" type="month" min="1900-01" max="9998-12" required></label><button class="primary" id="add-expense" type="button"><span aria-hidden="true">＋</span> Nova despesa</button></div></div>
     <div id="data-error" class="notice error-notice" role="alert" hidden><span id="data-error-text"></span><button id="retry-data" type="button" class="text-button">Tentar novamente</button></div>

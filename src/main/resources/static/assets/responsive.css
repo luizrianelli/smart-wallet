@@ -154,3 +154,6 @@ button,a,input,select,textarea{-webkit-tap-highlight-color:transparent}
 .app-layout .sidebar .nav-item .icon,.bottom-nav .icon{fill:none!important;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;filter:none!important}
 .app-layout .sidebar .nav-item.active>span{color:#7be3ce}
 .app-layout .sidebar .nav-item .icon{width:21px;height:21px}
+
+/* Logo no topo claro do celular: só a carteira, na mesma cor do texto, sem o quadrado escuro */
+.mobile-brand .brand-mark{fill:none;stroke:currentColor;stroke-width:3.2;stroke-linecap:round;stroke-linejoin:round;flex:none;filter:none}
