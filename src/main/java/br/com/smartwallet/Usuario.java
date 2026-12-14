@@ -10,4 +10,6 @@ public class Usuario {
     @Column(nullable=false, unique=true, length=254) public String email;
     @Column(nullable=false, length=100) public String senhaHash;
     @Column(nullable=false, precision=15, scale=2) public BigDecimal saldoInicial=BigDecimal.ZERO;
+    /** Muda a cada troca de senha ou "sair de todos os aparelhos": invalida os tokens emitidos antes. */
+    @Column(nullable=false) public int tokenVersao;
 }
