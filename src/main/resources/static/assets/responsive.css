@@ -182,3 +182,14 @@ button,a,input,select,textarea{-webkit-tap-highlight-color:transparent}
 .menu-actions button{color:#dbe6f1}
 .menu-actions #menu-logout{color:#f3b3a5}
 .account-security{display:inline-grid;place-items:center;color:inherit}
+
+/* Dica "Um bom começo" na barra lateral: nunca encolhe (antes ficava cortada pela metade);
+   em telas baixas ela some para não apertar o menu */
+@media (min-width:681px){
+  .sidebar-tip{flex:none;margin-top:32px;padding:18px 16px}
+  .sidebar-tip p{margin:10px 0 0}
+  .sidebar{overflow-y:auto}
+}
+@media (min-width:681px) and (max-height:860px){
+  .sidebar-tip{display:none}
+}
