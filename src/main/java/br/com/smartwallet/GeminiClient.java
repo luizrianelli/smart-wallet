@@ -21,7 +21,12 @@ public class GeminiClient {
     private static final Logger log=LoggerFactory.getLogger(GeminiClient.class);
     public record Mudanca(@NotBlank String categoria,@NotBlank String diagnostico,@NotBlank String acao) {}
     public record Conselho(@NotBlank String resumo,@NotNull @Size(min=3,max=3) List<@Valid Mudanca> mudancas) {}
-    private final String key,model;
+    /** Modelos tentados em ordem quando o configurado não existe mais para a chave (HTTP 404). */
+    static final List<String> RESERVAS=List.of("gemini-flash-latest","gemini-3.8-flash","gemini-3.5-flash","gemini-3.5-flash-lite","gemini-2.5-flash");
+    private final String key;
+    private final List<String> candidatos;
+    /** Modelo que respondeu por último; os próximos pedidos começam por ele. */
+    private volatile String model;
     private final ObjectMapper mapper;
     private final Validator validator;
     private final HttpClient http;
@@ -32,6 +37,8 @@ public class GeminiClient {
     GeminiClient(String key,String model,ObjectMapper mapper,Validator validator,HttpClient http) {
         if(!model.matches("[a-zA-Z0-9.-]+")) throw new IllegalArgumentException("Modelo Gemini inválido.");
         this.key=key.trim();this.model=model;this.mapper=mapper;this.validator=validator;this.http=http;
+        java.util.LinkedHashSet<String> ordem=new java.util.LinkedHashSet<>();ordem.add(model);ordem.addAll(RESERVAS);
+        this.candidatos=List.copyOf(ordem);
     }
     public Conselho analisar(String json) {
         if(key.isBlank()) throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,"Configure GEMINI_API_KEY para gerar análises.");
@@ -53,11 +60,7 @@ public class GeminiClient {
                 "systemInstruction",Map.of("parts",List.of(Map.of("text",prompt))),
                 "contents",List.of(Map.of("role","user","parts",List.of(Map.of("text",json)))),
                 "generationConfig",Map.of("responseMimeType","application/json","responseSchema",schema,"temperature",0.2)));
-            HttpRequest request=HttpRequest.newBuilder(URI.create("https://generativelanguage.googleapis.com/v1beta/models/"+model+":generateContent"))
-                .timeout(Duration.ofSeconds(60)).header("Content-Type","application/json").header("x-goog-api-key",key)
-                .POST(HttpRequest.BodyPublishers.ofString(body)).build();
-            HttpResponse<String> response=http.send(request,HttpResponse.BodyHandlers.ofString());
-            if(response.statusCode()!=200) throw providerError(response.statusCode());
+            HttpResponse<String> response=enviar(body);
             JsonNode candidate=mapper.readTree(response.body()).path("candidates").path(0);
             if(!"STOP".equals(candidate.path("finishReason").asText())) {
                 String reason=candidate.path("finishReason").asText();
@@ -109,11 +112,7 @@ public class GeminiClient {
                 "systemInstruction",Map.of("parts",List.of(Map.of("text",orientacao))),
                 "contents",List.of(Map.of("role","user","parts",List.of(Map.of("text","Dados atuais da carteira:\n"+dados+"\nConversa em JSON:\n"+conversa)))),
                 "generationConfig",Map.of("responseMimeType","application/json","responseSchema",schema,"temperature",0.2)));
-            HttpRequest request=HttpRequest.newBuilder(URI.create("https://generativelanguage.googleapis.com/v1beta/models/"+model+":generateContent"))
-                .timeout(Duration.ofSeconds(60)).header("Content-Type","application/json").header("x-goog-api-key",key)
-                .POST(HttpRequest.BodyPublishers.ofString(body)).build();
-            HttpResponse<String> response=http.send(request,HttpResponse.BodyHandlers.ofString());
-            if(response.statusCode()!=200)throw providerError(response.statusCode());
+            HttpResponse<String> response=enviar(body);
             JsonNode candidate=mapper.readTree(response.body()).path("candidates").path(0);
             if(!"STOP".equals(candidate.path("finishReason").asText()))throw new IllegalStateException("Resposta incompleta");
             StringBuilder output=new StringBuilder();
@@ -126,12 +125,36 @@ public class GeminiClient {
         }catch(InterruptedException e){Thread.currentThread().interrupt();throw new ResponseStatusException(HttpStatus.BAD_GATEWAY,"A conversa foi interrompida.");
         }catch(Exception e){log.warn("Falha no chat de consulta; modelo={}; tipo={}",model,e.getClass().getSimpleName());throw new ResponseStatusException(HttpStatus.BAD_GATEWAY,"Não foi possível obter uma resposta válida da IA.");}
     }
+    /**
+     * Envia ao modelo atual; se o Google responder 404 (modelo desativado ou indisponível para a chave),
+     * tenta os modelos de reserva e passa a usar o primeiro que funcionar.
+     */
+    private HttpResponse<String> enviar(String body) throws java.io.IOException,InterruptedException {
+        String atual=model;
+        List<String> ordem=new java.util.ArrayList<>();ordem.add(atual);
+        for(String c:candidatos) if(!c.equals(atual)) ordem.add(c);
+        int ultimo=404;
+        for(String candidato:ordem) {
+            HttpRequest request=HttpRequest.newBuilder(URI.create("https://generativelanguage.googleapis.com/v1beta/models/"+candidato+":generateContent"))
+                .timeout(Duration.ofSeconds(60)).header("Content-Type","application/json").header("x-goog-api-key",key)
+                .POST(HttpRequest.BodyPublishers.ofString(body)).build();
+            HttpResponse<String> response=http.send(request,HttpResponse.BodyHandlers.ofString());
+            ultimo=response.statusCode();
+            if(ultimo==200) {
+                if(!candidato.equals(model)) { log.warn("Modelo Gemini {} indisponível; usando {}",model,candidato); model=candidato; }
+                return response;
+            }
+            if(ultimo!=404) throw providerError(ultimo);
+        }
+        throw providerError(ultimo);
+    }
+
     private ResponseStatusException providerError(int status) {
         log.warn("Gemini rejeitou requisição; HTTP={}; modelo={}",status,model);
         String detail=switch(status) {
             case 400 -> "Gemini retornou HTTP 400: verifique a chave, os parâmetros e o suporte do modelo a JSON estruturado.";
             case 401,403 -> "Gemini retornou HTTP "+status+": verifique GEMINI_API_KEY, permissões e restrições da chave no projeto Google.";
-            case 404 -> "Gemini retornou HTTP 404: o modelo "+model+" não está disponível para esta chave ou para generateContent. Confira GEMINI_MODEL.";
+            case 404 -> "Gemini retornou HTTP 404: nenhum dos modelos testados ("+String.join(", ",candidatos)+") está disponível para esta chave. Confira GEMINI_MODEL.";
             case 429 -> "Gemini retornou HTTP 429: cota ou limite de requisições excedido. Verifique limites e faturamento do projeto.";
             default -> "Gemini retornou HTTP "+status+". O serviço externo não concluiu a requisição.";
         };

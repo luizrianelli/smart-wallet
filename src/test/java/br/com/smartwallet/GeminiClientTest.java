@@ -43,6 +43,23 @@ class GeminiClientTest {
             "finishReason","STOP","content",java.util.Map.of("parts",java.util.List.of(java.util.Map.of("text",conselho))))))));
         assertThat(client.analisar("{}").mudancas()).hasSize(3);
     }
+    @SuppressWarnings("unchecked")
+    @Test void trocaParaModeloDeReservaQuandoOConfiguradoNaoExiste() throws Exception {
+        String conselho="{\"resumo\":\"R\",\"mudancas\":[{\"categoria\":\"A\",\"diagnostico\":\"B\",\"acao\":\"C\"},{\"categoria\":\"A\",\"diagnostico\":\"B\",\"acao\":\"C\"},{\"categoria\":\"A\",\"diagnostico\":\"B\",\"acao\":\"C\"}]}";
+        String ok=new ObjectMapper().writeValueAsString(java.util.Map.of("candidates",java.util.List.of(java.util.Map.of(
+            "finishReason","STOP","content",java.util.Map.of("parts",java.util.List.of(java.util.Map.of("text",conselho)))))));
+        HttpResponse<String> naoExiste=mock(HttpResponse.class);when(naoExiste.statusCode()).thenReturn(404);
+        HttpResponse<String> sucesso=mock(HttpResponse.class);when(sucesso.statusCode()).thenReturn(200);when(sucesso.body()).thenReturn(ok);
+        java.util.List<String> chamados=new java.util.ArrayList<>();
+        when(http.send(any(HttpRequest.class),org.mockito.ArgumentMatchers.<HttpResponse.BodyHandler<String>>any())).thenAnswer(inv->{
+            String url=inv.getArgument(0,HttpRequest.class).uri().toString();chamados.add(url);
+            return url.contains("/models/"+GeminiClient.RESERVAS.get(1)+":")?sucesso:naoExiste;});
+        assertThat(client.analisar("{}").mudancas()).hasSize(3);
+        assertThat(chamados).hasSize(3);
+        chamados.clear();
+        client.analisar("{}");
+        assertThat(chamados).hasSize(1).first().asString().contains(GeminiClient.RESERVAS.get(1));
+    }
     @Test void diagnosticaTimeout() throws Exception {
         when(http.send(any(HttpRequest.class),org.mockito.ArgumentMatchers.<HttpResponse.BodyHandler<String>>any())).thenThrow(new HttpTimeoutException("segredo"));
         assertThatThrownBy(()->client.analisar("{}" )).isInstanceOfSatisfying(ResponseStatusException.class,e->
