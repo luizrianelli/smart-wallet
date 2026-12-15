@@ -209,3 +209,9 @@ button,a,input,select,textarea{-webkit-tap-highlight-color:transparent}
   .app-layout .sidebar .account{padding-top:14px;gap:8px}
   .sidebar-tip{margin-top:20px}
 }
+
+/* Análise: cartões da regra dos 3 Cs (caixa, custo, crescimento) */
+.analysis-art>span{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;width:84px}
+.analysis-art>span b{font-size:32px;font-weight:600;line-height:1}
+.analysis-art>span small{font-size:10.5px;font-weight:600;letter-spacing:.2px;line-height:1.1;opacity:.9}
+.analysis-art>p{font-size:12px}
