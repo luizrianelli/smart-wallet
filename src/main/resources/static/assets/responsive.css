@@ -193,3 +193,19 @@ button,a,input,select,textarea{-webkit-tap-highlight-color:transparent}
 @media (min-width:681px) and (max-height:860px){
   .sidebar-tip{display:none}
 }
+
+/* ---------- Barra lateral do computador: mais compacta, mesma estrutura ---------- */
+@media (min-width:951px){
+  .app-layout{grid-template-columns:220px minmax(0,1fr)}
+}
+@media (min-width:681px){
+  .app-layout .sidebar{padding:20px 14px 16px}
+  .app-layout .sidebar .brand{margin:0 0 22px 6px}
+  .app-layout .sidebar .nav-caption{margin:0 10px 8px}
+  .app-layout .sidebar nav{gap:2px}
+  .app-layout .sidebar .nav-item{min-height:42px;height:auto;padding:4px 10px;gap:10px;border-radius:10px}
+  .app-layout .sidebar .nav-item>span{width:26px;height:26px}
+  .app-layout .sidebar .nav-item .icon{width:19px;height:19px}
+  .app-layout .sidebar .account{padding-top:14px;gap:8px}
+  .sidebar-tip{margin-top:20px}
+}
