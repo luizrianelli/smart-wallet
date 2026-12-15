@@ -329,7 +329,7 @@ function openExpense(expense) {
   const selectedMonth=$('month').value;
   $('expense-date').max=today();$('expense-date').value=expense?.data||(selectedMonth<today().slice(0,7)?selectedMonth+'-01':today());$('expense-category').value=expense?.categoria||'';showMessage('expense-error','');$('expense-dialog').showModal();
   $('expense-kind').value=expense?'PAGA':'UNICA';updateExpenseKind();
-  renderCategoryChips('expense');$('expense-description').placeholder='Ex.: PS Plus, assinatura do Claude';$('expense-form').querySelector('[type="submit"]').textContent='Salvar despesa';
+  renderCategoryChips('expense');$('expense-description').placeholder='Ex.: conta de luz, aluguel, plano de internet';$('expense-form').querySelector('[type="submit"]').textContent='Salvar despesa';
 }
 const CATEGORY_OPTIONS={expense:['Academia','Assinatura','Lazer','Mercado','Comida','Uber','Dívida'],income:['Salário','Bônus']};
 function syncCategoryChips(){const v=$('expense-category').value.trim().toLowerCase();$('category-chips').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b.textContent.toLowerCase()===v)));}
@@ -348,8 +348,8 @@ function recentCategories(type){
 function categoryButton(name){const b=document.createElement('button');b.type='button';b.className='category-option';b.textContent=name;
   b.addEventListener('click',()=>{$('expense-category').value=name;$('expense-category').setCustomValidity('');syncCategoryChips();});return b;}
 function renderCategoryChips(type){
-  const recent=recentCategories(type),used=new Set(recent.map(x=>x.toLowerCase()));
-  const presets=CATEGORY_OPTIONS[type].filter(x=>!used.has(x.toLowerCase()));
+  const recent=recentCategories(type);
+  const presets=CATEGORY_OPTIONS[type];
   const parts=[];
   if(recent.length){parts.push(text('span','Usadas recentemente','chips-caption'),...recent.map(categoryButton));if(presets.length)parts.push(text('span','Sugestões','chips-caption'));}
   parts.push(...presets.map(categoryButton));
