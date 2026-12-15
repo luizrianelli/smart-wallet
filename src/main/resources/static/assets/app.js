@@ -257,13 +257,14 @@ function renderCategories(total) {
   });
   $('category-chart').style.background=`conic-gradient(${stops.join(',')})`;$('chart-category-count').textContent=String(sums.size);
 }
+function describe(item){const box=text('span','','description-text');box.append(text('span',item.descricao,'description-name'));if(item.categoria&&item.categoria.trim().toLowerCase()!==item.descricao.trim().toLowerCase())box.append(text('small',item.categoria,'description-category'));return box;}
 function labelCells(table){table.classList.add('responsive-table');const labels=[...table.querySelectorAll('thead th')].map(th=>th.textContent);table.querySelectorAll('tbody tr').forEach(row=>[...row.children].forEach((td,i)=>{if(labels[i])td.dataset.label=labels[i];}));return table;}
 function expenseTable(rows,actions=true) {
   if(!rows.length) return empty(expenses.length?'Nenhuma despesa encontrada.':'Seu primeiro registro faz a diferença.',expenses.length?'Tente outra descrição ou categoria.':'Adicione suas despesas para começar a entender o seu mês.',expenses.length?null:'＋ Registrar despesa',()=>openExpense());
   const wrap=text('div','','table-scroll'),table=document.createElement('table'),head=document.createElement('thead'),tr=document.createElement('tr');
   ['DESPESA','DATA','VALOR',...(actions?['PAGO','AÇÕES']:[])].forEach(label=>{const th=text('th',label);th.scope='col';tr.append(th);});head.append(tr);table.append(head);const tbody=document.createElement('tbody');
   rows.forEach(expense=>{
-    const row=document.createElement('tr'),description=document.createElement('td'),cell=text('div','','description-cell');const badge=text('span','','expense-icon');badge.append(icon('expense'));cell.append(badge,text('span',expense.descricao));description.append(cell);
+    const row=document.createElement('tr'),description=document.createElement('td'),cell=text('div','','description-cell');const badge=text('span','','expense-icon');badge.append(icon('expense'));cell.append(badge,describe(expense));description.append(cell);
     const category=document.createElement('td');category.className='category-cell';category.append(text('span',expense.categoria,'category-chip'));
     row.append(description,text('td',dateLabel(expense.data),'date-cell'),text('td','− '+money(expense.valor),'amount-cell expense-amount'));
     if(actions){const checkCell=text('td','','check-cell'),check=text('button','','payment-check');check.type='button';check.append(icon('check'));check.setAttribute('aria-label',expense.pendente?'Confirmar pagamento':'Despesa já paga');check.title=expense.pendente?'Confirmar pagamento':'Despesa já paga';check.disabled=!expense.pendente;check.classList.toggle('checked',!expense.pendente);if(expense.pendente)check.addEventListener('click',()=>openCalendarAction(expense,'pagar'));checkCell.append(check);row.append(checkCell);const td=text('td','','actions-cell');if(expense.pendente){td.append(text('span','A pagar','calendar-status pending'));}else td.append(actionButtons(()=>openExpense(expense),()=>confirmDelete('despesa',expense)));row.append(td);}tbody.append(row);
@@ -321,14 +322,14 @@ $('generate-analysis').addEventListener('click',async()=>{
 
 function openExpense(expense) {
   movementType='expense';
-  $('income-scheduling').hidden=true;$('movement-description-label').hidden=true;$('expense-description').required=false;
+  $('income-scheduling').hidden=true;$('movement-description-label').hidden=false;$('expense-description').required=false;$('movement-description-text').textContent='Nome (opcional)';
   $('expense-scheduling').hidden=false;$('expense-kind').disabled=!!expense;
   $('expense-form').reset();$('expense-id').value=expense?.id||'';$('expense-dialog-title').textContent=expense?'Editar despesa':'Nova despesa';
-  $('expense-description').value=expense?.descricao||'';setCurrency('expense-value',expense?.valor);
+  $('expense-description').value=expense&&expense.descricao!==expense.categoria?expense.descricao:'';setCurrency('expense-value',expense?.valor);
   const selectedMonth=$('month').value;
   $('expense-date').max=today();$('expense-date').value=expense?.data||(selectedMonth<today().slice(0,7)?selectedMonth+'-01':today());$('expense-category').value=expense?.categoria||'';showMessage('expense-error','');$('expense-dialog').showModal();
   $('expense-kind').value=expense?'PAGA':'UNICA';updateExpenseKind();
-  renderCategoryChips('expense');$('expense-description').placeholder='Ex.: compras no mercado';$('expense-form').querySelector('[type="submit"]').textContent='Salvar despesa';
+  renderCategoryChips('expense');$('expense-description').placeholder='Ex.: PS Plus, assinatura do Claude';$('expense-form').querySelector('[type="submit"]').textContent='Salvar despesa';
 }
 const CATEGORY_OPTIONS={expense:['Academia','Assinatura','Lazer','Mercado','Comida'],income:['Salário','Bônus']};
 function syncCategoryChips(){const v=$('expense-category').value.trim().toLowerCase();$('category-chips').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b.textContent.toLowerCase()===v)));}
@@ -339,7 +340,7 @@ function renderCategoryChips(type){
 }
 $('expense-category').addEventListener('input',syncCategoryChips);
 function openIncome(income) {
-  openExpense(income);movementType='income';$('expense-scheduling').hidden=true;$('income-scheduling').hidden=!!income;$('income-kind').value='RECEBIDA';$('movement-description-label').hidden=false;$('expense-description').required=true;updateExpenseKind();$('expense-dialog-title').textContent=income?'Editar receita':'Nova receita';
+  openExpense(income);movementType='income';$('expense-scheduling').hidden=true;$('income-scheduling').hidden=!!income;$('income-kind').value='RECEBIDA';$('movement-description-label').hidden=false;$('expense-description').required=true;$('movement-description-text').textContent='Descrição';updateExpenseKind();$('expense-dialog-title').textContent=income?'Editar receita':'Nova receita';
   renderCategoryChips('income');$('expense-description').placeholder='Ex.: salário de novembro';$('expense-form').querySelector('[type="submit"]').textContent='Salvar receita';
 }
 function openBalance() {
@@ -375,7 +376,7 @@ $('contribution-form').addEventListener('submit',async e=>{
 document.querySelectorAll('.close-dialog').forEach(button=>button.addEventListener('click',()=>button.closest('dialog').close()));
 $('expense-form').addEventListener('submit',async e=>{
   e.preventDefault();if(e.target.querySelector('[type="submit"]').disabled||!validateCurrencyForm(e.target))return;showMessage('expense-error','');const id=$('expense-id').value, income=movementType==='income';
-  const body={valor:readCurrency('expense-value'),data:$('expense-date').value,descricao:movementType==='income'?$('expense-description').value.trim():$('expense-category').value.trim(),categoria:$('expense-category').value.trim()};
+  const body={valor:readCurrency('expense-value'),data:$('expense-date').value,descricao:movementType==='income'?$('expense-description').value.trim():($('expense-description').value.trim()||$('expense-category').value.trim()),categoria:$('expense-category').value.trim()};
   if(!body.descricao||!body.categoria){showMessage('expense-error','Preencha a descrição e a categoria.');return;}
   if(income&&!id&&$('income-kind').value==='MENSAL'){await saveMonthlyIncome(e.target,body);return;}
   if(!income&&!id&&$('expense-kind').value!=='PAGA'){await saveScheduled(e.target,body);return;}

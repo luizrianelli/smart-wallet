@@ -216,3 +216,8 @@ button,a,input,select,textarea{-webkit-tap-highlight-color:transparent}
 .analysis-art>span small{font-size:10.5px;font-weight:600;letter-spacing:.2px;line-height:1.1;opacity:.9}
 .analysis-art>p{font-size:12px}
 .analysis-art{max-width:340px}
+
+/* Nome da despesa com a categoria embaixo */
+.description-text{display:flex;flex-direction:column;min-width:0;gap:2px}
+.description-name{overflow-wrap:anywhere}
+.description-category{font-size:11.5px;color:#7d8fa3;font-weight:500}
