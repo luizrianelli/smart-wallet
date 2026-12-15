@@ -98,7 +98,7 @@ async function run(){
   console.log('PASS: centenas, milhares, centavos, colagem e saldo negativo em formato brasileiro');
   click('add-expense');assert.equal($('expense-dialog').open,true);
   $('expense-kind').value='PAGA';$('expense-kind').dispatchEvent(new w.Event('change'));
-  assert.equal($('movement-description-label').hidden,true);assert.equal($('expense-description').required,false);assert.ok(doc.querySelector('.close-dialog svg use').getAttribute('href').endsWith('#close'));
+  assert.equal($('movement-description-label').hidden,false);assert.equal($('movement-description-text').textContent,'Nome (opcional)');assert.equal($('expense-description').required,false);assert.ok(doc.querySelector('.close-dialog svg use').getAttribute('href').endsWith('#close'));
   $('expense-value').value='89.90';$('expense-category').value='<img src=x onerror=alert(1)>';await submit('expense-form');
   assert.equal(expenses[0].valor,89.9);assert.equal($('stat-count').textContent,'1');assert.equal($('generate-analysis').disabled,false);
   cash('stat-balance',910.1);assert.ok($('stat-total').textContent.startsWith('− '));assert.equal($('category-chart').hidden,false);assert.equal($('chart-category-count').textContent,'1');

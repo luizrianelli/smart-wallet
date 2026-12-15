@@ -331,7 +331,7 @@ function openExpense(expense) {
   $('expense-kind').value=expense?'PAGA':'UNICA';updateExpenseKind();
   renderCategoryChips('expense');$('expense-description').placeholder='Ex.: PS Plus, assinatura do Claude';$('expense-form').querySelector('[type="submit"]').textContent='Salvar despesa';
 }
-const CATEGORY_OPTIONS={expense:['Academia','Assinatura','Lazer','Mercado','Comida'],income:['Salário','Bônus']};
+const CATEGORY_OPTIONS={expense:['Academia','Assinatura','Lazer','Mercado','Comida','Uber','Dívida'],income:['Salário','Bônus']};
 function syncCategoryChips(){const v=$('expense-category').value.trim().toLowerCase();$('category-chips').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b.textContent.toLowerCase()===v)));}
 function renderCategoryChips(type){
   $('category-chips').replaceChildren(...CATEGORY_OPTIONS[type].map(name=>{const b=document.createElement('button');b.type='button';b.className='category-option';b.textContent=name;
