@@ -333,9 +333,27 @@ function openExpense(expense) {
 }
 const CATEGORY_OPTIONS={expense:['Academia','Assinatura','Lazer','Mercado','Comida','Uber','Dívida'],income:['Salário','Bônus']};
 function syncCategoryChips(){const v=$('expense-category').value.trim().toLowerCase();$('category-chips').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b.textContent.toLowerCase()===v)));}
+function monthName(ym){const [y,m]=ym.split('-').map(Number);return new Date(y,m-1,1).toLocaleDateString('pt-BR',{month:'long',year:'numeric'});}
+const RECENT_KEY=type=>'smart-wallet:categorias-recentes:'+type;
+function storedRecent(type){try{const v=JSON.parse(localStorage.getItem(RECENT_KEY(type))||'[]');return Array.isArray(v)?v.filter(x=>typeof x==='string'):[];}catch{return [];}}
+function rememberCategory(type,name){const clean=name.trim();if(!clean)return;const list=[clean,...storedRecent(type).filter(x=>x.toLowerCase()!==clean.toLowerCase())].slice(0,8);try{localStorage.setItem(RECENT_KEY(type),JSON.stringify(list));}catch{}}
+function recentCategories(type){
+  const rows=type==='income'?[...incomes.map(r=>[r.data,r.categoria]),...calendarRows.filter(c=>c.natureza==='RECEITA').map(c=>[c.vencimento,c.categoria])]
+    :[...expenses.map(r=>[r.data,r.categoria]),...calendarRows.filter(c=>c.natureza!=='RECEITA').map(c=>[c.vencimento,c.categoria])];
+  const fromData=rows.filter(r=>r[1]).sort((a,b)=>String(b[0]).localeCompare(String(a[0]))).map(r=>r[1]);
+  const seen=new Set(),out=[];
+  for(const name of [...storedRecent(type),...fromData]){const k=name.trim().toLowerCase();if(k&&!seen.has(k)){seen.add(k);out.push(name.trim());}if(out.length>=5)break;}
+  return out;
+}
+function categoryButton(name){const b=document.createElement('button');b.type='button';b.className='category-option';b.textContent=name;
+  b.addEventListener('click',()=>{$('expense-category').value=name;$('expense-category').setCustomValidity('');syncCategoryChips();});return b;}
 function renderCategoryChips(type){
-  $('category-chips').replaceChildren(...CATEGORY_OPTIONS[type].map(name=>{const b=document.createElement('button');b.type='button';b.className='category-option';b.textContent=name;
-    b.addEventListener('click',()=>{$('expense-category').value=name;$('expense-category').setCustomValidity('');syncCategoryChips();});return b;}));
+  const recent=recentCategories(type),used=new Set(recent.map(x=>x.toLowerCase()));
+  const presets=CATEGORY_OPTIONS[type].filter(x=>!used.has(x.toLowerCase()));
+  const parts=[];
+  if(recent.length){parts.push(text('span','Usadas recentemente','chips-caption'),...recent.map(categoryButton));if(presets.length)parts.push(text('span','Sugestões','chips-caption'));}
+  parts.push(...presets.map(categoryButton));
+  $('category-chips').replaceChildren(...parts);
   syncCategoryChips();
 }
 $('expense-category').addEventListener('input',syncCategoryChips);
@@ -378,6 +396,7 @@ $('expense-form').addEventListener('submit',async e=>{
   e.preventDefault();if(e.target.querySelector('[type="submit"]').disabled||!validateCurrencyForm(e.target))return;showMessage('expense-error','');const id=$('expense-id').value, income=movementType==='income';
   const body={valor:readCurrency('expense-value'),data:$('expense-date').value,descricao:movementType==='income'?$('expense-description').value.trim():($('expense-description').value.trim()||$('expense-category').value.trim()),categoria:$('expense-category').value.trim()};
   if(!body.descricao||!body.categoria){showMessage('expense-error','Preencha a descrição e a categoria.');return;}
+  rememberCategory(income?'income':'expense',body.categoria);
   if(income&&!id&&$('income-kind').value==='MENSAL'){await saveMonthlyIncome(e.target,body);return;}
   if(!income&&!id&&$('expense-kind').value!=='PAGA'){await saveScheduled(e.target,body);return;}
   busy(e.target,true,'Salvando…');
@@ -455,7 +474,7 @@ async function saveScheduled(form,body){
   busy(form,true,'Agendando…');
   try{
     await api('/agenda',{method:'POST',body:{descricao:body.descricao,categoria:body.categoria,tipo:$('expense-kind').value,valor:body.valor,juros:$('expense-kind').value==='PARCELADA'?readCurrency('expense-interest'):'0.00',primeiroVencimento:body.data,parcelas:$('expense-kind').value==='PARCELADA'?Number($('expense-count').value):1}});
-    $('expense-dialog').close();$('month').value=body.data.slice(0,7);setView('calendar');await loadData();toast('Conta agendada. Seu saldo não foi alterado.');
+    $('expense-dialog').close();await loadData();toast(body.data.slice(0,7)===$('month').value?'Despesa registrada. Marque como paga quando pagar; o saldo só muda nessa hora.':`Despesa registrada para ${monthName(body.data.slice(0,7))}. Ela aparece nesse mês e no Calendário.`);
   }catch(err){if(!(err instanceof StaleRequest))showMessage('expense-error',err.message);}finally{busy(form,false);}
 }
 function shiftCalendar(delta){
@@ -537,7 +556,7 @@ function renderMiniCalendar(all){
 $('income-kind').addEventListener('change',updateExpenseKind);
 async function saveMonthlyIncome(form,body){
   busy(form,true,'Agendando…');
-  try{await api('/agenda/receitas',{method:'POST',body:{descricao:body.descricao,categoria:body.categoria,valor:body.valor,primeiroVencimento:body.data}});$('expense-dialog').close();$('month').value=body.data.slice(0,7);setView('calendar');await loadData();toast('Receita mensal agendada. Confirme o recebimento quando o dinheiro entrar.');}
+  try{await api('/agenda/receitas',{method:'POST',body:{descricao:body.descricao,categoria:body.categoria,valor:body.valor,primeiroVencimento:body.data}});$('expense-dialog').close();await loadData();toast('Receita mensal agendada. Confirme o recebimento no Calendário quando o dinheiro entrar.');}
   catch(err){if(!(err instanceof StaleRequest))showMessage('expense-error',err.message);}finally{busy(form,false);}
 }
 
