@@ -166,9 +166,33 @@ $('menu-logout').addEventListener('click',()=>{setMenu(false);signOut();});
 function openSecurity(){
   ['password-current','password-new','password-repeat','delete-account-password','delete-account-confirm'].forEach(id=>$(id).value='');
   ['password-error','signout-all-error','delete-account-error'].forEach(id=>showMessage(id,''));renderRules($('change-rules'),'');
-  $('security-email').textContent=session?.email||'';$('security-dialog').showModal();
+  $('security-email').textContent=session?.email||'';$('security-dialog').showModal();loadTelegram();
 }
 $('account-security').addEventListener('click',openSecurity);
+async function loadTelegram(){
+  showMessage('telegram-error','');$('telegram-code').hidden=true;$('telegram-code').replaceChildren();
+  try{const t=await api('/conta/telegram');
+    $('telegram-connect').hidden=!t.disponivel||t.conectado;$('telegram-disconnect').hidden=!t.conectado;
+    $('telegram-status').textContent=!t.disponivel?'O bot do Telegram ainda não foi ativado no servidor.'
+      :t.conectado?`Conectado${t.bot?' ao @'+t.bot:''}. Mande mensagens como “gastei 30 com cinema” ou “uber 18,50” e elas entram aqui.`
+      :`Registre despesas mandando mensagem para o bot${t.bot?' @'+t.bot:''}, por exemplo: gastei 30 com cinema.`;
+  }catch(err){if(!(err instanceof StaleRequest))showMessage('telegram-error',err.message);}
+}
+$('telegram-connect').addEventListener('click',async()=>{
+  showMessage('telegram-error','');$('telegram-connect').disabled=true;
+  try{const c=await api('/conta/telegram/codigo',{method:'POST'});const box=$('telegram-code');
+    const parts=[];
+    if(c.link){const a=document.createElement('a');a.href=c.link;a.target='_blank';a.rel='noopener';a.className='primary telegram-link';a.textContent='Abrir o bot no Telegram';parts.push(a);}
+    parts.push(text('p',`Toque no botão e depois em Iniciar. Se preferir, envie ao bot: /start ${c.codigo}`,'field-hint'));
+    parts.push(text('p','O código vale por 15 minutos. Depois de conectar, feche e abra esta tela para ver o status.','field-hint'));
+    box.replaceChildren(...parts);box.hidden=false;
+  }catch(err){if(!(err instanceof StaleRequest))showMessage('telegram-error',err.message);}finally{$('telegram-connect').disabled=false;}
+});
+$('telegram-disconnect').addEventListener('click',async()=>{
+  $('telegram-disconnect').disabled=true;
+  try{await api('/conta/telegram',{method:'DELETE'});toast('Telegram desconectado.');await loadTelegram();}
+  catch(err){if(!(err instanceof StaleRequest))showMessage('telegram-error',err.message);}finally{$('telegram-disconnect').disabled=false;}
+});
 $('menu-security').addEventListener('click',()=>{setMenu(false);openSecurity();});
 $('password-form').addEventListener('submit',async e=>{
   e.preventDefault();showMessage('password-error','');

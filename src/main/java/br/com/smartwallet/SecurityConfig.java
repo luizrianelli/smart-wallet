@@ -51,7 +51,7 @@ public class SecurityConfig {
                 .addHeaderWriter(new StaticHeadersWriter("Cross-Origin-Resource-Policy","same-origin")))
             .authorizeHttpRequests(a->a
                 .requestMatchers(HttpMethod.GET,"/","/index.html","/assets/**","/favicon.svg","/manifest.webmanifest").permitAll()
-                .requestMatchers(HttpMethod.POST,"/auth/cadastro","/auth/login").permitAll()
+                .requestMatchers(HttpMethod.POST,"/auth/cadastro","/auth/login","/telegram/webhook").permitAll()
                 .requestMatchers("/error").permitAll()
                 .anyRequest().authenticated())
             .oauth2ResourceServer(o->o.jwt(j->{})).build();

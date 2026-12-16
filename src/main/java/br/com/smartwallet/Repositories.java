@@ -8,7 +8,11 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.*;
 
-interface UsuarioRepository extends JpaRepository<Usuario,Long> { Optional<Usuario> findByEmail(String email); }
+interface UsuarioRepository extends JpaRepository<Usuario,Long> {
+    Optional<Usuario> findByEmail(String email);
+    Optional<Usuario> findByTelegramChatId(Long chatId);
+    Optional<Usuario> findByTelegramCodigo(String codigo);
+}
 interface AgendaRepository extends JpaRepository<DespesaAgendada,Long> {
     @Modifying(clearAutomatically=true,flushAutomatically=true) @Query("delete from DespesaAgendada a where a.usuarioId=:usuario")
     int excluirDoUsuario(@Param("usuario") Long usuario);
@@ -29,6 +33,8 @@ interface TransacaoRepository extends JpaRepository<Transacao,Long> {
     int excluirDoUsuario(@Param("usuario") Long usuario);
     Optional<Transacao> findByIdAndUsuarioId(Long id,Long usuarioId);
     List<Transacao> findByUsuarioIdAndDataGreaterThanEqualAndDataLessThanOrderByDataAscIdAsc(Long usuarioId,LocalDate inicio,LocalDate fim);
+    @Query("select distinct t.categoria from Transacao t where t.usuarioId=:usuario and t.data>=:desde")
+    List<String> categoriasDesde(@Param("usuario") Long usuario,@Param("desde") LocalDate desde);
     @Query("select coalesce(sum(t.valor),0) from Transacao t where t.usuarioId=:usuario and t.data<:fim")
     BigDecimal totalAntesDe(@Param("usuario") Long usuario,@Param("fim") LocalDate fim);
 }

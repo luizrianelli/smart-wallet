@@ -22,5 +22,7 @@ services:
         generateValue: true
       - key: GEMINI_API_KEY
         sync: false
+      - key: TELEGRAM_BOT_TOKEN
+        sync: false
       - key: JAVA_TOOL_OPTIONS
         value: -XX:MaxRAMPercentage=75 -XX:+UseSerialGC -Xss512k

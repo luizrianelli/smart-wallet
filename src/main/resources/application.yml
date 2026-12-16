@@ -25,6 +25,10 @@ server:
   error:
     include-message: never
 app:
+  telegram:
+    token: ${TELEGRAM_BOT_TOKEN:}
+    # O Render define RENDER_EXTERNAL_URL sozinho; fora dele, use APP_URL_PUBLICA (ex.: https://meu-app.com)
+    url-publica: ${APP_URL_PUBLICA:${RENDER_EXTERNAL_URL:}}
   seguranca:
     login-por-ip: ${LIMITE_LOGIN_POR_IP:20}
     cadastro-por-ip: ${LIMITE_CADASTRO_POR_IP:5}
