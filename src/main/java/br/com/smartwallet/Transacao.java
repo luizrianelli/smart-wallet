@@ -12,4 +12,8 @@ public class Transacao {
     @Column(nullable=false) public LocalDate data;
     @Column(nullable=false, length=250) public String descricao;
     @Column(nullable=false, length=60) public String categoria;
+    /** Quando lançado em outra moeda: moeda e valor digitados e a cotação usada na conversão. */
+    @Column(length=3) public String moedaOriginal;
+    @Column(precision=15, scale=2) public BigDecimal valorOriginal;
+    @Column(precision=19, scale=8) public BigDecimal cotacao;
 }

@@ -19,7 +19,9 @@ public final class Dtos {
     public record Moeda(@NotBlank @Pattern(regexp="BRL|EUR|USD",message="Escolha Real, Euro ou Dólar.") String moeda) {}
     public record Despesa(@NotNull @DecimalMin("0.01") @Digits(integer=13,fraction=2) BigDecimal valor,
         @NotNull @PastOrPresent LocalDate data,@NotBlank @Size(max=250) String descricao,
-        @NotBlank @Size(max=60) String categoria) {}
+        @NotBlank @Size(max=60) String categoria,@Pattern(regexp="[A-Za-z]{3}") String moeda) {
+        public Despesa(BigDecimal valor,LocalDate data,String descricao,String categoria) { this(valor,data,descricao,categoria,null); }
+    }
     public record Meta(@NotBlank @Size(max=100) String titulo,
         @NotNull @DecimalMin("0.01") @Digits(integer=13,fraction=2) BigDecimal valorAlvo,
         @NotNull @DecimalMin("0.00") @Digits(integer=13,fraction=2) BigDecimal valorAtual,

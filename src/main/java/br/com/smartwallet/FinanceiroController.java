@@ -14,7 +14,8 @@ import org.springframework.web.server.ResponseStatusException;
 public class FinanceiroController {
     private final ReceitaRepository receitas;
     private final FinanceiroService service;
-    public FinanceiroController(ReceitaRepository receitas,FinanceiroService service) { this.receitas=receitas;this.service=service; }
+    private final CambioService cambio;
+    public FinanceiroController(ReceitaRepository receitas,FinanceiroService service,CambioService cambio) { this.receitas=receitas;this.service=service;this.cambio=cambio; }
     @GetMapping("/resumo-financeiro")
     public FinanceiroService.Resumo resumo(@AuthenticationPrincipal Jwt jwt,@RequestParam String mes) {
         return service.resumo(WalletController.user(jwt),mes);
@@ -44,7 +45,8 @@ public class FinanceiroController {
     }
     @DeleteMapping("/receitas/{id}") @ResponseStatus(HttpStatus.NO_CONTENT)
     public void remover(@AuthenticationPrincipal Jwt jwt,@PathVariable Long id) { receitas.delete(obter(jwt,id)); }
-    private static void copy(Receita r,Dtos.Despesa input) {
-        r.valor=input.valor();r.data=input.data();r.descricao=input.descricao().trim();r.categoria=input.categoria().trim();
+    private void copy(Receita r,Dtos.Despesa input) {
+        CambioService.Valores v=cambio.aplicar(r.usuarioId,input.valor(),input.moeda(),input.data());
+        r.valor=v.valor();r.moedaOriginal=v.moedaOriginal();r.valorOriginal=v.valorOriginal();r.cotacao=v.cotacao();r.data=input.data();r.descricao=input.descricao().trim();r.categoria=input.categoria().trim();
     }
 }

@@ -69,10 +69,6 @@ html[data-theme="dark"] .security-section{border-color:var(--d-border)}
 html[data-theme="dark"] .dialog-actions{background:transparent}
 @media (max-width:680px){html[data-theme="dark"] .dialog-actions{background:var(--d-surface)}}
 
-/* Botão de tema no menu */
-.theme-switch{display:flex;gap:4px;padding:4px;border:1px solid #2c3b4e;border-radius:12px;background:#ffffff08}
-.theme-switch button{flex:1;min-height:34px;border:0;border-radius:9px;background:transparent;color:#c9d6e3;font:inherit;font-size:12.5px;cursor:pointer}
-.theme-switch button[aria-pressed="true"]{background:#ffffff1a;color:#fff;font-weight:600}
 
 /* Cores dos valores no resumo e descrições das tabelas */
 html[data-theme="dark"] .income-stat strong{color:#63d7a6!important}
@@ -81,3 +77,4 @@ html[data-theme="dark"] .goal-stat strong,html[data-theme="dark"] .goals-stat st
 html[data-theme="dark"] .description-cell span:not(.description-category):not(.category-chip):not(.expense-icon):not(.income-icon){color:var(--d-text)}
 html[data-theme="dark"] .amount-cell{color:inherit}
 html[data-theme="dark"] .menu-toggle span{background:#e3eaf3}
+html[data-theme="dark"] .currency-pick{background:var(--d-surface3)!important;border-color:var(--d-border)!important;color:var(--d-text)!important}

@@ -14,7 +14,8 @@ import org.springframework.web.server.ResponseStatusException;
 public class WalletController {
     private final TransacaoRepository transacoes;
     private final MetaRepository metas;
-    public WalletController(TransacaoRepository transacoes,MetaRepository metas) { this.transacoes=transacoes;this.metas=metas; }
+    private final CambioService cambio;
+    public WalletController(TransacaoRepository transacoes,MetaRepository metas,CambioService cambio) { this.transacoes=transacoes;this.metas=metas;this.cambio=cambio; }
     static Long user(Jwt jwt) { return Long.valueOf(jwt.getSubject()); }
     static YearMonth month(String value) {
         try {
@@ -61,8 +62,10 @@ public class WalletController {
     }
     @DeleteMapping("/metas/{id}") @ResponseStatus(HttpStatus.NO_CONTENT)
     public void removerMeta(@AuthenticationPrincipal Jwt jwt,@PathVariable Long id) { metas.delete(meta(jwt,id)); }
-    private static void copy(Transacao t,Dtos.Despesa i) {
-        t.valor=i.valor();t.data=i.data();t.descricao=i.descricao().trim();t.categoria=i.categoria().trim();
+    private void copy(Transacao t,Dtos.Despesa i) {
+        CambioService.Valores v=cambio.aplicar(t.usuarioId,i.valor(),i.moeda(),i.data());
+        t.valor=v.valor();t.moedaOriginal=v.moedaOriginal();t.valorOriginal=v.valorOriginal();t.cotacao=v.cotacao();
+        t.data=i.data();t.descricao=i.descricao().trim();t.categoria=i.categoria().trim();
     }
     private static void copy(MetaFinanceira m,Dtos.Meta i) {
         m.titulo=i.titulo().trim();m.valorAlvo=i.valorAlvo();m.valorAtual=i.valorAtual();m.prazo=i.prazo();
