@@ -1,21 +1,37 @@
 const $ = id => document.getElementById(id);
-const money = value => new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(Number(value) || 0);
+const CURRENCY_SYMBOLS={BRL:'R$',EUR:'€',USD:'US$'};
+let currency='BRL';
+const money = value => new Intl.NumberFormat('pt-BR', { style: 'currency', currency }).format(Number(value) || 0);
+const currencySymbol = () => CURRENCY_SYMBOLS[currency]||'R$';
+function setAccountCurrency(code){
+  if(!CURRENCY_SYMBOLS[code])code='BRL';currency=code;
+  document.querySelectorAll('.currency-symbol').forEach(e=>e.textContent=currencySymbol());
+  if(document.getElementById('currency-select'))document.getElementById('currency-select').value=code;
+  try{localStorage.setItem('smart-wallet:moeda',code);}catch{}
+}
+try{const c=localStorage.getItem('smart-wallet:moeda');if(c&&CURRENCY_SYMBOLS[c])currency=c;}catch{}
 const decimalDisplay = new Intl.NumberFormat('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2});
 function currencyParts(value) {
-  let raw=value.trim().replace(/^R\$\s*/,'').replace(/\s/g,'');
+  // Aceita "1000", "1.000", "1,000", "1.000,50", "1,000.50", "40000", "R$ 1.234,56", "€ 20", "US$ 9.99"...
+  let raw=value.trim().replace(/^(R\$|US\$|\$|€|EUR|USD|BRL)\s*/i,'').replace(/\s/g,'');
   if(!raw)return null;
   let negative=false;if(raw.startsWith('-')){negative=true;raw=raw.slice(1);}else if(raw.startsWith('+'))raw=raw.slice(1);
-  if(!/^[\d.,]+$/.test(raw))throw new Error('Use apenas números, ponto nos milhares e vírgula nos centavos.');
+  if(!/^[\d.,]+$/.test(raw))throw new Error('Use apenas números. Exemplo: 1.500,00');
   let integer=raw,fraction='',hasDecimal=false;
-  if(raw.includes(',')){
-    if(raw.split(',').length!==2)throw new Error('Use apenas uma vírgula para separar os centavos.');
-    [integer,fraction]=raw.split(',');hasDecimal=true;
-  }else if(/^\d*\.\d{0,2}$/.test(raw)){
-    [integer,fraction]=raw.split('.');hasDecimal=true;
-  }else if(raw.endsWith('.')){integer=raw.slice(0,-1);hasDecimal=true;}
-  if(integer.includes('.')&&!/^\d{1,3}(\.\d{3})+$/.test(integer))throw new Error('Confira os milhares. Exemplo: 1.000,00.');
-  if(!/^\d*$/.test(fraction)||fraction.length>2)throw new Error('Use no máximo dois números depois da vírgula.');
-  integer=integer.replace(/\./g,'').replace(/^0+(?=\d)/,'')||'0';
+  const last=Math.max(raw.lastIndexOf(','),raw.lastIndexOf('.'));
+  if(last>=0){
+    const after=raw.slice(last+1),before=raw.slice(0,last);
+    const grouped=/^\d{1,3}([.,]\d{3})+$/.test(raw)&&!/^0/.test(raw)&&new Set(raw.replace(/\d/g,'')).size===1;
+    if(grouped){integer=raw.replace(/[.,]/g,'');}
+    else if(after.length<=2){
+      if(/[.,]/.test(before)&&!/^\d{1,3}([.,]\d{3})*$/.test(before))throw new Error('Confira os milhares. Exemplo: 1.000,00');
+      integer=before.replace(/[.,]/g,'');fraction=after;hasDecimal=true;
+    }else{
+      if(/^0*$/.test(before.replace(/[.,]/g,'')))throw new Error('Use no máximo dois números depois da vírgula.');
+      integer=raw.replace(/[.,]/g,'');
+    }
+  }
+  integer=integer.replace(/^0+(?=\d)/,'')||'0';
   if(integer.length>13)throw new Error('O valor ultrapassa o limite permitido.');
   const cents=BigInt(integer+fraction.padEnd(2,'0'))*(negative?-1n:1n);
   return {integer,fraction,hasDecimal,negative,cents,decimal:(negative&&cents!==0n?'-':'')+integer+'.'+fraction.padEnd(2,'0')};
@@ -39,7 +55,7 @@ function validateCurrencyForm(form) {
     if(input.disabled)continue;
     try {const parts=currencyParts(input.value);input.setCustomValidity('');if(!parts)continue;
       if(parts.negative&&input.dataset.allowNegative!=='true')throw new Error('Informe um valor maior ou igual a zero.');
-      if(input.dataset.minCents&&parts.cents<BigInt(input.dataset.minCents))throw new Error(input.dataset.minCents==='1'?'Informe um valor de pelo menos R$ 0,01.':'O valor não pode ser negativo.');
+      if(input.dataset.minCents&&parts.cents<BigInt(input.dataset.minCents))throw new Error(input.dataset.minCents==='1'?`Informe um valor de pelo menos ${currencySymbol()} 0,01.`:'O valor não pode ser negativo.');
     }catch(error){input.setCustomValidity(error.message);}
   }
   return form.reportValidity();
@@ -232,6 +248,7 @@ async function loadData() {
   const version=++loadVersion; const month=$('month').value;
   loaded=false; expenses=[]; goals=[]; incomes=[]; summary=null;calendarRows=[];calendarDay=null; render(); $('loading').hidden=false; $('data-error').hidden=true;
   try {
+    api('/conta').then(c=>{if(c?.moeda&&c.moeda!==currency){setAccountCurrency(c.moeda);render();}}).catch(()=>{});
     const results=await Promise.allSettled([api(`/transacoes?mes=${encodeURIComponent(month)}`),api('/metas'),api(`/receitas?mes=${encodeURIComponent(month)}`),api(`/resumo-financeiro?mes=${encodeURIComponent(month)}`),api(`/agenda?mes=${encodeURIComponent(month)}`)]);
     if(version!==loadVersion||!session)return;
     const errors=[];
@@ -477,7 +494,7 @@ function updateExpenseKind(){
   $('expense-count').disabled=kind!=='PARCELADA'||income;$('expense-interest').disabled=kind!=='PARCELADA'||income;
   $('expense-count').required=kind==='PARCELADA'&&!income;$('expense-interest').required=kind==='PARCELADA'&&!income;
   $('expense-date').max=planned?'9998-12-31':today();$('expense-date').min='1900-01-01';
-  $('expense-value-label').textContent=kind==='PARCELADA'&&!income?'Valor total sem juros (R$)':kind==='MENSAL'&&!income?'Valor de cada mensalidade (R$)':'Valor (R$)';
+  {const sym=currencySymbol();$('expense-value-label').textContent=kind==='PARCELADA'&&!income?`Valor total sem juros (${sym})`:kind==='MENSAL'&&!income?`Valor de cada mensalidade (${sym})`:`Valor (${sym})`;}
   $('expense-date-label').textContent=planned?(income?'Primeiro recebimento previsto':'Primeiro vencimento'):(income?'Data do recebimento':'Data do pagamento');
   $('expense-plan-note').textContent=kind==='MENSAL'?'Repete a cada mês até você encerrar. Não desconta automaticamente.':kind==='PARCELADA'?'O total com juros será dividido; centavos restantes ficam na última parcela. Nada é debitado antes do pagamento.':planned?'Fica pendente até você marcar como paga no calendário.':'Já foi paga: será descontada do saldo ao salvar.';
   if(planned&&!$('expense-id').value&&$('month').value>today().slice(0,7))$('expense-date').value=$('month').value+'-01';
@@ -586,3 +603,24 @@ async function saveMonthlyIncome(form,body){
 
 setAuthMode('login');
 if(session?.accessToken&&session.expiresAt>Date.now())enterWallet();else if(session)signOut('Entre novamente para continuar na sua carteira.');
+
+// ---------- Tema (claro / escuro / automático) ----------
+const THEME_KEY='smart-wallet:tema';
+function applyTheme(choice){
+  const dark=choice==='dark'||(choice==='system'&&window.matchMedia?.('(prefers-color-scheme: dark)').matches);
+  document.documentElement.setAttribute('data-theme',dark?'dark':'light');document.documentElement.setAttribute('data-theme-choice',choice);
+  document.querySelectorAll('[data-theme-choice]').forEach(b=>{if(b.tagName==='BUTTON')b.setAttribute('aria-pressed',String(b.dataset.themeChoice===choice));});
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content',dark?'#0b1320':'#f3f6fa');
+}
+function savedTheme(){try{return localStorage.getItem(THEME_KEY)||'light';}catch{return 'light';}}
+document.querySelectorAll('button[data-theme-choice]').forEach(b=>b.addEventListener('click',()=>{try{localStorage.setItem(THEME_KEY,b.dataset.themeChoice);}catch{}applyTheme(b.dataset.themeChoice);}));
+window.matchMedia?.('(prefers-color-scheme: dark)').addEventListener?.('change',()=>{if(savedTheme()==='system')applyTheme('system');});
+applyTheme(savedTheme());
+
+// ---------- Moeda da conta ----------
+setAccountCurrency(currency);
+$('currency-select').addEventListener('change',async e=>{
+  const previous=currency;showMessage('currency-error','');
+  try{const c=await api('/conta/moeda',{method:'PUT',body:{moeda:e.target.value}});setAccountCurrency(c.moeda);render();toast('Moeda atualizada.');}
+  catch(err){setAccountCurrency(previous);if(!(err instanceof StaleRequest))showMessage('currency-error',err.message);}
+});

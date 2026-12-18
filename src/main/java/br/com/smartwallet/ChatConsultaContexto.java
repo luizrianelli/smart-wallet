@@ -11,12 +11,13 @@ public class ChatConsultaContexto {
     public record Objetivo(String titulo,BigDecimal alvo,BigDecimal guardado,LocalDate prazo) {}
     public record Categoria(String categoria,BigDecimal total) {}
     public record Contexto(FinanceiroService.Resumo atual,List<FinanceiroService.Resumo> ultimosMeses,
-        List<Categoria> maioresCategoriasDoMes,List<Objetivo> metas,int totalMetas,int totalCategorias) {}
+        List<Categoria> maioresCategoriasDoMes,List<Objetivo> metas,int totalMetas,int totalCategorias,String moeda) {}
     private final FinanceiroService financeiro;
     private final TransacaoRepository despesas;
     private final MetaRepository metas;
-    public ChatConsultaContexto(FinanceiroService financeiro,TransacaoRepository despesas,MetaRepository metas){
-        this.financeiro=financeiro;this.despesas=despesas;this.metas=metas;
+    private final UsuarioRepository usuarios;
+    public ChatConsultaContexto(FinanceiroService financeiro,TransacaoRepository despesas,MetaRepository metas,UsuarioRepository usuarios){
+        this.financeiro=financeiro;this.despesas=despesas;this.metas=metas;this.usuarios=usuarios;
     }
     @Transactional(readOnly=true)
     public Contexto obter(Long usuario){
@@ -30,6 +31,7 @@ public class ChatConsultaContexto {
             .limit(20).map(e->new Categoria(e.getKey(),e.getValue())).toList();
         List<MetaFinanceira> objetivos=metas.findByUsuarioIdOrderByPrazoAscIdAsc(usuario);
         return new Contexto(atual,historico,maiores,objetivos.stream().limit(100)
-            .map(m->new Objetivo(m.titulo,m.valorAlvo,m.valorAtual,m.prazo)).toList(),objetivos.size(),categorias.size());
+            .map(m->new Objetivo(m.titulo,m.valorAlvo,m.valorAtual,m.prazo)).toList(),objetivos.size(),categorias.size(),
+            usuarios.findById(usuario).map(u->u.moeda).orElse("BRL"));
     }
 }

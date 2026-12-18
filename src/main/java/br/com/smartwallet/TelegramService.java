@@ -142,7 +142,7 @@ public class TelegramService {
     private void saldo(long chatId,Usuario u) {
         FinanceiroService.Resumo r=financeiro.resumo(u.id,YearMonth.now(FUSO).toString());
         telegram.enviar(chatId,"Resumo de "+YearMonth.now(FUSO).format(DateTimeFormatter.ofPattern("MM/yyyy"))+"\n"
-            +"Receitas: "+dinheiro(r.receitas())+"\nDespesas: "+dinheiro(r.despesas())+"\nSaldo disponível: "+dinheiro(r.saldoDisponivel()));
+            +"Receitas: "+dinheiro(r.receitas(),u.moeda)+"\nDespesas: "+dinheiro(r.despesas(),u.moeda)+"\nSaldo disponível: "+dinheiro(r.saldoDisponivel(),u.moeda));
     }
 
     private void desfazer(long chatId,Usuario u) {
@@ -189,7 +189,7 @@ public class TelegramService {
         ultimos.put(chatId,new Registro(receita,id));
         telegram.enviar(chatId,(receita?"Receita registrada":"Despesa registrada")+"\n"
             +descricao+(descricao.equalsIgnoreCase(categoria)?"":" · "+categoria)+"\n"
-            +dinheiro(valor)+" · "+data.format(DATA_BR)+"\n\nSe estiver errado, envie /desfazer.");
+            +dinheiro(valor,u.moeda)+" · "+data.format(DATA_BR)+"\n\nSe estiver errado, envie /desfazer.");
     }
 
     static String limpar(String s,int max,String padrao) {
@@ -199,7 +199,12 @@ public class TelegramService {
         v=v.substring(0,1).toUpperCase(new Locale("pt","BR"))+v.substring(1);
         return v.length()>max?v.substring(0,max):v;
     }
-    static String dinheiro(BigDecimal v) { return NumberFormat.getCurrencyInstance(new Locale("pt","BR")).format(v==null?BigDecimal.ZERO:v).replace(' ',' '); }
+    static String dinheiro(BigDecimal v) { return dinheiro(v,"BRL"); }
+    static String dinheiro(BigDecimal v,String moeda) {
+        NumberFormat f=NumberFormat.getCurrencyInstance(new Locale("pt","BR"));
+        f.setCurrency(Currency.getInstance(moeda==null?"BRL":moeda));
+        return f.format(v==null?BigDecimal.ZERO:v).replace('\u00a0',' ');
+    }
     static String primeiroNome(String nome) { return nome==null||nome.isBlank()?"tudo certo":nome.trim().split("\\s+")[0]; }
 
     /** Leitura sem IA para frases simples: valor + descrição, com palavras-chave para categoria. */
@@ -229,7 +234,7 @@ public class TelegramService {
             try { valor=new BigDecimal(normal); } catch(NumberFormatException e) { return new GeminiClient.Lancamento("NENHUM",null,null,null,null); }
             boolean receita=RECEITA.matcher(base).find();
             String resto=(texto.substring(0,m.start())+" "+texto.substring(m.end()))
-                .replaceAll("(?i)\\b(r\\$|reais|real|gastei|paguei|comprei|recebi|ganhei|entrou|hoje|ontem|anteontem)\\b"," ")
+                .replaceAll("(?i)(r\\$|us\\$|€|\\$)|\\b(reais|real|euros?|dolares|dólares|dolar|dólar|gastei|paguei|comprei|recebi|ganhei|entrou|hoje|ontem|anteontem)\\b"," ")
                 .replaceAll("(?i)^\\s*(com|no|na|em|de|do|da|pro|pra|para|o|a)\\s+"," ")
                 .replaceAll("\\s+"," ").trim();
             resto=resto.replaceAll("(?i)^(com|no|na|em|de|do|da|pro|pra|para)\\s+","").trim();

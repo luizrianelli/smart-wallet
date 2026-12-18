@@ -19,8 +19,9 @@ public class AnaliseService {
     private final AnaliseRepository analises;
     private final GeminiClient gemini;
     private final ObjectMapper mapper;
-    public AnaliseService(TransacaoRepository transacoes,AnaliseRepository analises,GeminiClient gemini,ObjectMapper mapper) {
-        this.transacoes=transacoes;this.analises=analises;this.gemini=gemini;this.mapper=mapper;
+    private final UsuarioRepository usuarios;
+    public AnaliseService(TransacaoRepository transacoes,AnaliseRepository analises,GeminiClient gemini,ObjectMapper mapper,UsuarioRepository usuarios) {
+        this.transacoes=transacoes;this.analises=analises;this.gemini=gemini;this.mapper=mapper;this.usuarios=usuarios;
     }
     public Resultado analisar(Long usuario,String mes) {
         YearMonth m=WalletController.month(mes);
@@ -32,7 +33,7 @@ public class AnaliseService {
         despesas.forEach(t->categorias.merge(t.categoria,t.valor,BigDecimal::add));
         BigDecimal total=despesas.stream().map(t->t.valor).reduce(BigDecimal.ZERO,BigDecimal::add);
         try {
-            String json=mapper.writeValueAsString(new TreeMap<>(Map.of("mes",mes,"moeda","BRL","total",total,"totaisPorCategoria",categorias,"despesas",limpas)));
+            String json=mapper.writeValueAsString(new TreeMap<>(Map.of("mes",mes,"moeda",usuarios.findById(usuario).map(u->u.moeda).orElse("BRL"),"total",total,"totaisPorCategoria",categorias,"despesas",limpas)));
             String hash=HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(json.getBytes(StandardCharsets.UTF_8)));
             Optional<AnaliseFinanceira> existente=analises.findFirstByUsuarioIdAndMesAndFingerprintOrderByCriadaEmDesc(usuario,mes,hash);
             if(existente.isPresent()) {

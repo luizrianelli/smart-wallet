@@ -38,7 +38,14 @@ public class ContaController {
     @GetMapping
     public Dtos.Conta dados(@AuthenticationPrincipal Jwt jwt) {
         Usuario u=usuario(jwt);
-        return new Dtos.Conta(u.nome,u.email);
+        return new Dtos.Conta(u.nome,u.email,u.moeda);
+    }
+
+    /** Moeda da conta (BRL, EUR ou USD): muda só como os valores são mostrados, sem converter. */
+    @PutMapping("/moeda") @Transactional
+    public Dtos.Conta moeda(@AuthenticationPrincipal Jwt jwt,@Valid @RequestBody Dtos.Moeda input) {
+        Usuario u=usuario(jwt);u.moeda=input.moeda();usuarios.saveAndFlush(u);
+        return new Dtos.Conta(u.nome,u.email,u.moeda);
     }
 
     /** Troca a senha e encerra todas as outras sessões; devolve um token novo para este aparelho. */

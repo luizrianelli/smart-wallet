@@ -227,3 +227,7 @@ button,a,input,select,textarea{-webkit-tap-highlight-color:transparent}
 .telegram-code{display:grid;gap:8px;padding:12px;border:1px dashed #b9d8cf;border-radius:12px;background:#f3fbf8}
 .telegram-code p{margin:0}
 .telegram-link{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 16px;border-radius:12px;text-decoration:none;justify-self:start}
+
+/* Seletor de tema na barra lateral / menu */
+.app-layout .sidebar .theme-switch{margin-top:14px}
+@media (max-width:680px){.app-layout .sidebar .theme-switch{margin-top:12px}}

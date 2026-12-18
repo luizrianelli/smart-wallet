@@ -142,6 +142,16 @@ class SegurancaIntegrationTest {
         assertThat(RegraSenha.forte("Ção1!abc")).isTrue();
     }
 
+    @Test void moedaDaContaPodeSerRealEuroOuDolar() throws Exception {
+        String token=cadastro("moeda@example.com");
+        mvc.perform(get("/conta").header("Authorization",token)).andExpect(jsonPath("moeda").value("BRL"));
+        mvc.perform(put("/conta/moeda").header("Authorization",token).contentType(MediaType.APPLICATION_JSON).content("{\"moeda\":\"EUR\"}"))
+            .andExpect(status().isOk()).andExpect(jsonPath("moeda").value("EUR"));
+        mvc.perform(get("/conta").header("Authorization",token)).andExpect(jsonPath("moeda").value("EUR"));
+        mvc.perform(put("/conta/moeda").header("Authorization",token).contentType(MediaType.APPLICATION_JSON).content("{\"moeda\":\"JPY\"}"))
+            .andExpect(status().isBadRequest());
+    }
+
     @Test void limitadorRespeitaJanelaDeslizante() {
         AtomicLong agora=new AtomicLong(0);
         LimitadorTentativas limitador=new LimitadorTentativas(agora::get);

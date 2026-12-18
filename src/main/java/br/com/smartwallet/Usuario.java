@@ -12,6 +12,8 @@ public class Usuario {
     @Column(nullable=false, precision=15, scale=2) public BigDecimal saldoInicial=BigDecimal.ZERO;
     /** Muda a cada troca de senha ou "sair de todos os aparelhos": invalida os tokens emitidos antes. */
     @Column(nullable=false) public int tokenVersao;
+    /** Moeda em que a pessoa registra e vê os valores: BRL, EUR ou USD. */
+    @Column(nullable=false,length=3) public String moeda="BRL";
     /** Conversa do Telegram ligada a esta conta (bot do Smart Wallet). */
     @com.fasterxml.jackson.annotation.JsonIgnore public Long telegramChatId;
     /** Código de uso único para ligar o Telegram, válido por poucos minutos. */

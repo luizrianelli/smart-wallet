@@ -15,7 +15,8 @@ public final class Dtos {
     public record Token(String accessToken,String tokenType,long expiresIn) {}
     public record TrocaSenha(@NotBlank @Size(max=72) String senhaAtual,@NotBlank @Size(max=72) String novaSenha) {}
     public record ConfirmaSenha(@NotBlank @Size(max=72) String senha) {}
-    public record Conta(String nome,String email) {}
+    public record Conta(String nome,String email,String moeda) {}
+    public record Moeda(@NotBlank @Pattern(regexp="BRL|EUR|USD",message="Escolha Real, Euro ou Dólar.") String moeda) {}
     public record Despesa(@NotNull @DecimalMin("0.01") @Digits(integer=13,fraction=2) BigDecimal valor,
         @NotNull @PastOrPresent LocalDate data,@NotBlank @Size(max=250) String descricao,
         @NotBlank @Size(max=60) String categoria) {}
