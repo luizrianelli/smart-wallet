@@ -28,7 +28,7 @@ class GeminiClientTest {
         when(response.statusCode()).thenReturn(status);when(response.body()).thenReturn(body);
         when(http.send(any(HttpRequest.class),org.mockito.ArgumentMatchers.<HttpResponse.BodyHandler<String>>any())).thenReturn(response);
     }
-    @ParameterizedTest @CsvSource({"400,502","401,502","403,502","404,502","429,503","500,502"})
+    @ParameterizedTest @CsvSource({"400,502","401,502","403,502","404,502","429,503"})
     void diagnosticaHttpSemExporResposta(int upstream,int expected) throws Exception {
         response(upstream,"chave-secreta-teste corpo-sensivel");
         assertThatThrownBy(()->client.analisar("{}"))
@@ -59,6 +59,27 @@ class GeminiClientTest {
         chamados.clear();
         client.analisar("{}");
         assertThat(chamados).hasSize(1).first().asString().contains(GeminiClient.RESERVAS.get(1));
+    }
+    @SuppressWarnings("unchecked")
+    @Test void usaOutroModeloQuandoOGoogleEstaSobrecarregado() throws Exception {
+        String conselho="{\"resumo\":\"R\",\"mudancas\":[{\"categoria\":\"A\",\"diagnostico\":\"B\",\"acao\":\"C\"},{\"categoria\":\"A\",\"diagnostico\":\"B\",\"acao\":\"C\"},{\"categoria\":\"A\",\"diagnostico\":\"B\",\"acao\":\"C\"}]}";
+        String ok=new ObjectMapper().writeValueAsString(java.util.Map.of("candidates",java.util.List.of(java.util.Map.of(
+            "finishReason","STOP","content",java.util.Map.of("parts",java.util.List.of(java.util.Map.of("text",conselho)))))));
+        HttpResponse<String> cheio=mock(HttpResponse.class);when(cheio.statusCode()).thenReturn(503);
+        HttpResponse<String> sucesso=mock(HttpResponse.class);when(sucesso.statusCode()).thenReturn(200);when(sucesso.body()).thenReturn(ok);
+        java.util.List<String> chamados=new java.util.ArrayList<>();
+        when(http.send(any(HttpRequest.class),org.mockito.ArgumentMatchers.<HttpResponse.BodyHandler<String>>any())).thenAnswer(inv->{
+            String url=inv.getArgument(0,HttpRequest.class).uri().toString();chamados.add(url);
+            return url.contains("/models/modelo-teste:")?cheio:sucesso;});
+        assertThat(client.analisar("{}").mudancas()).hasSize(3);
+        chamados.clear();client.analisar("{}");
+        assertThat(chamados.get(0)).contains("/models/modelo-teste:");
+    }
+    @Test void avisaQuandoTodosOsModelosEstaoSobrecarregados() throws Exception {
+        response(503,"corpo");
+        assertThatThrownBy(()->client.analisar("{}")).isInstanceOfSatisfying(ResponseStatusException.class,e->{
+            assertThat(e.getStatusCode().value()).isEqualTo(503);
+            assertThat(e.getReason()).contains("sobrecarregada");});
     }
     @Test void diagnosticaTimeout() throws Exception {
         when(http.send(any(HttpRequest.class),org.mockito.ArgumentMatchers.<HttpResponse.BodyHandler<String>>any())).thenThrow(new HttpTimeoutException("segredo"));

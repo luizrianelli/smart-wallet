@@ -202,7 +202,7 @@ public class GeminiClient {
         String atual=model;
         List<String> ordem=new java.util.ArrayList<>();ordem.add(atual);
         for(String c:candidatos) if(!c.equals(atual)) ordem.add(c);
-        int ultimo=404;
+        int ultimo=404;boolean sobrecarga=false;
         for(String candidato:ordem) {
             long inicio=System.nanoTime();
             HttpRequest request=HttpRequest.newBuilder(URI.create("https://generativelanguage.googleapis.com/v1beta/models/"+candidato+":generateContent"))
@@ -219,12 +219,14 @@ public class GeminiClient {
             ultimo=response.statusCode();
             log.info("Gemini {} respondeu HTTP {} em {} ms",candidato,ultimo,(System.nanoTime()-inicio)/1_000_000);
             if(ultimo==200) {
-                if(!candidato.equals(model)) { log.warn("Modelo Gemini {} indisponível; usando {}",model,candidato); model=candidato; }
+                // Só troca o modelo padrão quando o anterior não existe (404); sobrecarga (503) é passageira.
+                if(!candidato.equals(model) && !sobrecarga) { log.warn("Modelo Gemini {} indisponível; usando {}",model,candidato); model=candidato; }
                 return response;
             }
+            if(ultimo==500||ultimo==503) { sobrecarga=true; continue; }
             if(ultimo!=404) throw providerError(ultimo);
         }
-        throw providerError(ultimo);
+        throw providerError(sobrecarga?503:ultimo);
     }
 
     private ResponseStatusException providerError(int status) {
@@ -234,8 +236,9 @@ public class GeminiClient {
             case 401,403 -> "Gemini retornou HTTP "+status+": verifique GEMINI_API_KEY, permissões e restrições da chave no projeto Google.";
             case 404 -> "Gemini retornou HTTP 404: nenhum dos modelos testados ("+String.join(", ",candidatos)+") está disponível para esta chave. Confira GEMINI_MODEL.";
             case 429 -> "Gemini retornou HTTP 429: cota ou limite de requisições excedido. Verifique limites e faturamento do projeto.";
+            case 500,503 -> "A IA do Google está sobrecarregada agora. Tente de novo em alguns instantes.";
             default -> "Gemini retornou HTTP "+status+". O serviço externo não concluiu a requisição.";
         };
-        return new ResponseStatusException(status==429?HttpStatus.SERVICE_UNAVAILABLE:HttpStatus.BAD_GATEWAY,detail);
+        return new ResponseStatusException(status==429||status==500||status==503?HttpStatus.SERVICE_UNAVAILABLE:HttpStatus.BAD_GATEWAY,detail);
     }
 }
