@@ -37,15 +37,16 @@ public class ContaController {
 
     @GetMapping
     public Dtos.Conta dados(@AuthenticationPrincipal Jwt jwt) {
-        Usuario u=usuario(jwt);
-        return new Dtos.Conta(u.nome,u.email,u.moeda);
+        return conta(usuario(jwt));
     }
 
     /** Moeda da conta (BRL, EUR ou USD): muda só como os valores são mostrados, sem converter. */
     @PutMapping("/moeda") @Transactional
     public Dtos.Conta moeda(@AuthenticationPrincipal Jwt jwt,@Valid @RequestBody Dtos.Moeda input) {
-        Usuario u=usuario(jwt);u.moeda=input.moeda();usuarios.saveAndFlush(u);
-        return new Dtos.Conta(u.nome,u.email,u.moeda);
+        Usuario u=usuario(jwt);
+        u.alterarMoeda(input.moeda());
+        usuarios.saveAndFlush(u);
+        return conta(u);
     }
 
     /** Troca a senha e encerra todas as outras sessões; devolve um token novo para este aparelho. */
@@ -54,12 +55,11 @@ public class ContaController {
         Usuario u=usuario(jwt);
         confirmarSenha(u,input.senhaAtual(),request);
         RegraSenha.exigirForte(input.novaSenha());
-        if(passwords.matches(input.novaSenha(),u.senhaHash))
+        if(passwords.matches(input.novaSenha(),u.getSenhaHash()))
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"A nova senha precisa ser diferente da atual.");
-        u.senhaHash=passwords.encode(input.novaSenha());
-        u.tokenVersao++;
+        u.trocarSenha(passwords.encode(input.novaSenha()));
         usuarios.saveAndFlush(u);
-        log.info("Senha alterada; usuario={}",u.id);
+        log.info("Senha alterada; usuario={}",u.getId());
         return sessoes.emitir(u);
     }
 
@@ -67,9 +67,9 @@ public class ContaController {
     @PostMapping("/sair-de-todos") @ResponseStatus(HttpStatus.NO_CONTENT) @Transactional
     public void sairDeTodos(@AuthenticationPrincipal Jwt jwt) {
         Usuario u=usuario(jwt);
-        u.tokenVersao++;
+        u.encerrarSessoes();
         usuarios.saveAndFlush(u);
-        log.info("Sessões encerradas em todos os aparelhos; usuario={}",u.id);
+        log.info("Sessões encerradas em todos os aparelhos; usuario={}",u.getId());
     }
 
     /** Exclui a conta e todos os registros dela. Não há como desfazer. */
@@ -77,7 +77,7 @@ public class ContaController {
     public void excluir(@AuthenticationPrincipal Jwt jwt,@Valid @RequestBody Dtos.ConfirmaSenha input,HttpServletRequest request) {
         Usuario u=usuario(jwt);
         confirmarSenha(u,input.senha(),request);
-        Long id=u.id;
+        Long id=u.getId();
         pagamentos.excluirDoUsuario(id);
         agendas.excluirDoUsuario(id);
         transacoes.excluirDoUsuario(id);
@@ -89,17 +89,21 @@ public class ContaController {
         log.info("Conta excluída; usuario={}",id);
     }
 
+    private static Dtos.Conta conta(Usuario u) {
+        return new Dtos.Conta(u.getNome(),u.getEmail(),u.getMoeda());
+    }
+
     private Usuario usuario(Jwt jwt) {
         return usuarios.findById(WalletController.user(jwt))
             .orElseThrow(()->new ResponseStatusException(HttpStatus.UNAUTHORIZED,"Sessão encerrada. Entre novamente."));
     }
 
     private void confirmarSenha(Usuario u,String senha,HttpServletRequest request) {
-        protecao.exigirContaLiberada(u.email);
-        if(AuthController.senhaLongaDemais(senha) || !passwords.matches(senha,u.senhaHash)) {
-            protecao.senhaErrada(u.email,request.getRemoteAddr());
+        protecao.exigirContaLiberada(u.getEmail());
+        if(AuthController.senhaLongaDemais(senha) || !passwords.matches(senha,u.getSenhaHash())) {
+            protecao.senhaErrada(u.getEmail(),request.getRemoteAddr());
             throw new ResponseStatusException(HttpStatus.FORBIDDEN,"Senha atual incorreta.");
         }
-        protecao.senhaCorreta(u.email);
+        protecao.senhaCorreta(u.getEmail());
     }
 }

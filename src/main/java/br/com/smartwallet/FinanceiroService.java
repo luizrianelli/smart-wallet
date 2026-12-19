@@ -20,7 +20,7 @@ public class FinanceiroService {
     @Transactional(readOnly=true)
     public Resumo resumo(Long usuario,String mes) {
         YearMonth m=WalletController.month(mes);
-        BigDecimal inicial=obterUsuario(usuario).saldoInicial;
+        BigDecimal inicial=obterUsuario(usuario).getSaldoInicial();
         BigDecimal entradasAntes=receitas.totalAntesDe(usuario,m.atDay(1));
         BigDecimal saidasAntes=despesas.totalAntesDe(usuario,m.atDay(1));
         BigDecimal entradas=receitas.totalAntesDe(usuario,m.plusMonths(1).atDay(1)).subtract(entradasAntes);
@@ -30,8 +30,10 @@ public class FinanceiroService {
     }
     @Transactional
     public Dtos.SaldoInicial definirSaldo(Long usuario,Dtos.SaldoInicial input) {
-        Usuario u=obterUsuario(usuario);u.saldoInicial=input.valor();usuarios.save(u);
-        return new Dtos.SaldoInicial(u.saldoInicial);
+        Usuario u=obterUsuario(usuario);
+        u.definirSaldoInicial(input.valor());
+        usuarios.save(u);
+        return new Dtos.SaldoInicial(u.getSaldoInicial());
     }
     private Usuario obterUsuario(Long id) {
         return usuarios.findById(id).orElseThrow(()->new ResponseStatusException(HttpStatus.UNAUTHORIZED,"Usuário não encontrado. Entre novamente."));

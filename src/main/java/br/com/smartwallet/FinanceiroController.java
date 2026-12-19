@@ -36,17 +36,17 @@ public class FinanceiroController {
     }
     @PostMapping("/receitas")
     public ResponseEntity<Receita> criar(@AuthenticationPrincipal Jwt jwt,@Valid @RequestBody Dtos.Despesa input) {
-        Receita r=new Receita();r.usuarioId=WalletController.user(jwt);copy(r,input);receitas.save(r);
-        return ResponseEntity.created(URI.create("/receitas/"+r.id)).body(r);
+        Receita r=new Receita(WalletController.user(jwt));
+        WalletController.preencher(r,input,cambio);
+        receitas.save(r);
+        return ResponseEntity.created(URI.create("/receitas/"+r.getId())).body(r);
     }
     @PutMapping("/receitas/{id}")
     public Receita atualizar(@AuthenticationPrincipal Jwt jwt,@PathVariable Long id,@Valid @RequestBody Dtos.Despesa input) {
-        Receita r=obter(jwt,id);copy(r,input);return receitas.save(r);
+        Receita r=obter(jwt,id);
+        WalletController.preencher(r,input,cambio);
+        return receitas.save(r);
     }
     @DeleteMapping("/receitas/{id}") @ResponseStatus(HttpStatus.NO_CONTENT)
     public void remover(@AuthenticationPrincipal Jwt jwt,@PathVariable Long id) { receitas.delete(obter(jwt,id)); }
-    private void copy(Receita r,Dtos.Despesa input) {
-        CambioService.Valores v=cambio.aplicar(r.usuarioId,input.valor(),input.moeda(),input.data());
-        r.valor=v.valor();r.moedaOriginal=v.moedaOriginal();r.valorOriginal=v.valorOriginal();r.cotacao=v.cotacao();r.data=input.data();r.descricao=input.descricao().trim();r.categoria=input.categoria().trim();
-    }
 }

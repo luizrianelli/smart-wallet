@@ -28,22 +28,22 @@ public class AnaliseService {
         List<Transacao> despesas=transacoes.findByUsuarioIdAndDataGreaterThanEqualAndDataLessThanOrderByDataAscIdAsc(usuario,m.atDay(1),m.plusMonths(1).atDay(1));
         if(despesas.isEmpty()) throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_ENTITY,"Não há despesas neste mês.");
         if(despesas.size()>2000) throw new ResponseStatusException(HttpStatus.PAYLOAD_TOO_LARGE,"O limite da análise é de 2000 despesas por mês.");
-        List<DespesaIA> limpas=despesas.stream().map(t->new DespesaIA(t.valor,t.data,t.descricao,t.categoria)).toList();
+        List<DespesaIA> limpas=despesas.stream().map(t->new DespesaIA(t.getValor(),t.getData(),t.getDescricao(),t.getCategoria())).toList();
         Map<String,BigDecimal> categorias=new TreeMap<>();
-        despesas.forEach(t->categorias.merge(t.categoria,t.valor,BigDecimal::add));
-        BigDecimal total=despesas.stream().map(t->t.valor).reduce(BigDecimal.ZERO,BigDecimal::add);
+        despesas.forEach(t->categorias.merge(t.getCategoria(),t.getValor(),BigDecimal::add));
+        BigDecimal total=despesas.stream().map(Transacao::getValor).reduce(BigDecimal.ZERO,BigDecimal::add);
         try {
-            String json=mapper.writeValueAsString(new TreeMap<>(Map.of("mes",mes,"moeda",usuarios.findById(usuario).map(u->u.moeda).orElse("BRL"),"total",total,"totaisPorCategoria",categorias,"despesas",limpas)));
+            String json=mapper.writeValueAsString(new TreeMap<>(Map.of("mes",mes,"moeda",usuarios.findById(usuario).map(Usuario::getMoeda).orElse("BRL"),"total",total,"totaisPorCategoria",categorias,"despesas",limpas)));
             String hash=HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(json.getBytes(StandardCharsets.UTF_8)));
             Optional<AnaliseFinanceira> existente=analises.findFirstByUsuarioIdAndMesAndFingerprintOrderByCriadaEmDesc(usuario,mes,hash);
             if(existente.isPresent()) {
                 AnaliseFinanceira a=existente.get();
-                return new Resultado(a.id,mes,total,categorias,mapper.readValue(a.conselho,GeminiClient.Conselho.class),a.criadaEm,true);
+                return new Resultado(a.getId(),mes,total,categorias,mapper.readValue(a.getConselho(),GeminiClient.Conselho.class),a.getCriadaEm(),true);
             }
             GeminiClient.Conselho conselho=gemini.analisar(json);
-            AnaliseFinanceira a=new AnaliseFinanceira();a.usuarioId=usuario;a.mes=mes;a.fingerprint=hash;
-            a.conselho=mapper.writeValueAsString(conselho);a.criadaEm=Instant.now();analises.saveAndFlush(a);
-            return new Resultado(a.id,mes,total,categorias,conselho,a.criadaEm,false);
+            AnaliseFinanceira a=new AnaliseFinanceira(usuario,mes,hash,mapper.writeValueAsString(conselho));
+            analises.saveAndFlush(a);
+            return new Resultado(a.getId(),mes,total,categorias,conselho,a.getCriadaEm(),false);
         } catch(ResponseStatusException e) { throw e;
         } catch(Exception e) { throw new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR,"Falha ao processar ou salvar análise."); }
     }

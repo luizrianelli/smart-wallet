@@ -33,7 +33,7 @@ public class AuthController {
         RegraSenha.exigirForte(input.senha());
         String email=normalizarEmail(input.email());
         if(usuarios.findByEmail(email).isPresent()) throw new ResponseStatusException(HttpStatus.CONFLICT,"E-mail já cadastrado.");
-        Usuario u=new Usuario();u.nome=input.nome().trim();u.email=email;u.senhaHash=passwords.encode(input.senha());
+        Usuario u=new Usuario(input.nome(),email,passwords.encode(input.senha()));
         usuarios.saveAndFlush(u);
         return ResponseEntity.status(HttpStatus.CREATED).body(sessoes.emitir(u));
     }
@@ -46,7 +46,7 @@ public class AuthController {
         protecao.exigirContaLiberada(email);
         Optional<Usuario> encontrado=usuarios.findByEmail(email);
         boolean confere=!senhaLongaDemais(input.senha())
-            && passwords.matches(input.senha(),encontrado.map(u->u.senhaHash).orElse(hashFicticio))
+            && passwords.matches(input.senha(),encontrado.map(Usuario::getSenhaHash).orElse(hashFicticio))
             && encontrado.isPresent();
         if(!confere) {
             protecao.senhaErrada(email,ip);

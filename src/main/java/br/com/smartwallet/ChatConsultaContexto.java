@@ -26,12 +26,12 @@ public class ChatConsultaContexto {
         List<FinanceiroService.Resumo> historico=new ArrayList<>();
         for(int i=1;i<=5;i++)historico.add(financeiro.resumo(usuario,mes.minusMonths(i).toString()));
         Map<String,BigDecimal> categorias=new HashMap<>();
-        for(Transacao t:despesas.findByUsuarioIdAndDataGreaterThanEqualAndDataLessThanOrderByDataAscIdAsc(usuario,mes.atDay(1),mes.plusMonths(1).atDay(1)))categorias.merge(t.categoria,t.valor,BigDecimal::add);
+        for(Transacao t:despesas.findByUsuarioIdAndDataGreaterThanEqualAndDataLessThanOrderByDataAscIdAsc(usuario,mes.atDay(1),mes.plusMonths(1).atDay(1)))categorias.merge(t.getCategoria(),t.getValor(),BigDecimal::add);
         List<Categoria> maiores=categorias.entrySet().stream().sorted(Map.Entry.<String,BigDecimal>comparingByValue().reversed())
             .limit(20).map(e->new Categoria(e.getKey(),e.getValue())).toList();
         List<MetaFinanceira> objetivos=metas.findByUsuarioIdOrderByPrazoAscIdAsc(usuario);
         return new Contexto(atual,historico,maiores,objetivos.stream().limit(100)
-            .map(m->new Objetivo(m.titulo,m.valorAlvo,m.valorAtual,m.prazo)).toList(),objetivos.size(),categorias.size(),
-            usuarios.findById(usuario).map(u->u.moeda).orElse("BRL"));
+            .map(m->new Objetivo(m.getTitulo(),m.getValorAlvo(),m.getValorAtual(),m.getPrazo())).toList(),objetivos.size(),categorias.size(),
+            usuarios.findById(usuario).map(Usuario::getMoeda).orElse("BRL"));
     }
 }

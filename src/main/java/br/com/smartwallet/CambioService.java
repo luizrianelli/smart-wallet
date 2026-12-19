@@ -37,7 +37,7 @@ public class CambioService {
 
     public CambioService(UsuarioRepository usuarios,ObjectMapper mapper) { this.usuarios=usuarios;this.mapper=mapper; }
 
-    public String moedaDaConta(Long usuario) { return usuarios.findById(usuario).map(u->u.moeda).orElse("BRL"); }
+    public String moedaDaConta(Long usuario) { return usuarios.findById(usuario).map(Usuario::getMoeda).orElse("BRL"); }
 
     /** Sem moeda ou na moeda da conta: devolve o valor como veio. Em outra moeda: converte e guarda o original. */
     public Valores aplicar(Long usuario,BigDecimal valor,String moeda,LocalDate data) {

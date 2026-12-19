@@ -60,7 +60,7 @@ public class TelegramService {
 
     public Status status(Long usuario) {
         Usuario u=usuarios.findById(usuario).orElseThrow();
-        return new Status(telegram.ativo(),u.telegramChatId!=null,telegram.usuarioDoBot());
+        return new Status(telegram.ativo(),u.telegramConectado(),telegram.usuarioDoBot());
     }
 
     @Transactional
@@ -68,18 +68,20 @@ public class TelegramService {
         Usuario u=usuarios.findById(usuario).orElseThrow();
         StringBuilder c=new StringBuilder();
         for(int i=0;i<8;i++) c.append(ALFABETO.charAt(aleatorio.nextInt(ALFABETO.length())));
-        u.telegramCodigo=c.toString();
-        u.telegramCodigoExpira=Instant.now().plus(VALIDADE_CODIGO);
+        u.gerarCodigoTelegram(c.toString(),Instant.now().plus(VALIDADE_CODIGO));
         usuarios.save(u);
         String bot=telegram.usuarioDoBot();
-        return new Codigo(u.telegramCodigo,bot==null?null:"https://t.me/"+bot+"?start="+u.telegramCodigo,u.telegramCodigoExpira);
+        return new Codigo(u.getTelegramCodigo(),bot==null?null:"https://t.me/"+bot+"?start="+u.getTelegramCodigo(),u.getTelegramCodigoExpira());
     }
 
     @Transactional
     public void desconectar(Long usuario) {
         Usuario u=usuarios.findById(usuario).orElseThrow();
-        if(u.telegramChatId!=null) { ultimos.remove(u.telegramChatId); telegram.enviar(u.telegramChatId,"Este chat foi desligado da sua conta do Smart Wallet."); }
-        u.telegramChatId=null;u.telegramCodigo=null;u.telegramCodigoExpira=null;
+        if(u.telegramConectado()) {
+            ultimos.remove(u.getTelegramChatId());
+            telegram.enviar(u.getTelegramChatId(),"Este chat foi desligado da sua conta do Smart Wallet.");
+        }
+        u.desconectarTelegram();
         usuarios.save(u);
     }
 
@@ -105,7 +107,7 @@ public class TelegramService {
             case "/ajuda","/help" -> telegram.enviar(chatId,ajuda());
             case "/saldo" -> saldo(chatId,u);
             case "/desfazer" -> desfazer(chatId,u);
-            case "/desconectar" -> { desconectar(u.id); }
+            case "/desconectar" -> desconectar(u.getId());
             case "" -> registrar(chatId,u,texto);
             default -> telegram.enviar(chatId,"Comando não reconhecido.\n\n"+ajuda());
         }
@@ -121,16 +123,16 @@ public class TelegramService {
         }
         String codigo=partes[1].trim().toUpperCase(Locale.ROOT);
         Optional<Usuario> alvo=codigo.matches("[A-Z0-9]{8}")?usuarios.findByTelegramCodigo(codigo):Optional.empty();
-        if(alvo.isEmpty() || alvo.get().telegramCodigoExpira==null || alvo.get().telegramCodigoExpira.isBefore(Instant.now())) {
+        if(alvo.isEmpty() || !alvo.get().codigoTelegramValido(Instant.now())) {
             telegram.enviar(chatId,"Código inválido ou expirado. Gere um novo em Segurança da conta > Conectar Telegram.");
             return;
         }
-        usuarios.findByTelegramChatId(chatId).ifPresent(antigo->{ antigo.telegramChatId=null; usuarios.saveAndFlush(antigo); });
+        usuarios.findByTelegramChatId(chatId).ifPresent(antigo->{ antigo.desconectarTelegram(); usuarios.saveAndFlush(antigo); });
         Usuario u=alvo.get();
-        u.telegramChatId=chatId;u.telegramCodigo=null;u.telegramCodigoExpira=null;
+        u.conectarTelegram(chatId);
         usuarios.save(u);
-        log.info("Telegram conectado; usuario={}",u.id);
-        telegram.enviar(chatId,"Pronto, "+primeiroNome(u.nome)+"! Este chat está ligado ao seu Smart Wallet.\n\n"+ajuda());
+        log.info("Telegram conectado; usuario={}",u.getId());
+        telegram.enviar(chatId,"Pronto, "+primeiroNome(u.getNome())+"! Este chat está ligado ao seu Smart Wallet.\n\n"+ajuda());
     }
 
     static String ajuda() {
@@ -140,27 +142,27 @@ public class TelegramService {
     }
 
     private void saldo(long chatId,Usuario u) {
-        FinanceiroService.Resumo r=financeiro.resumo(u.id,YearMonth.now(FUSO).toString());
+        FinanceiroService.Resumo r=financeiro.resumo(u.getId(),YearMonth.now(FUSO).toString());
         telegram.enviar(chatId,"Resumo de "+YearMonth.now(FUSO).format(DateTimeFormatter.ofPattern("MM/yyyy"))+"\n"
-            +"Receitas: "+dinheiro(r.receitas(),u.moeda)+"\nDespesas: "+dinheiro(r.despesas(),u.moeda)+"\nSaldo disponível: "+dinheiro(r.saldoDisponivel(),u.moeda));
+            +"Receitas: "+dinheiro(r.receitas(),u.getMoeda())+"\nDespesas: "+dinheiro(r.despesas(),u.getMoeda())+"\nSaldo disponível: "+dinheiro(r.saldoDisponivel(),u.getMoeda()));
     }
 
     private void desfazer(long chatId,Usuario u) {
         Registro ultimo=ultimos.remove(chatId);
         if(ultimo==null) { telegram.enviar(chatId,"Não há registro recente feito por aqui para desfazer."); return; }
         boolean apagou;
-        if(ultimo.receita()) apagou=receitas.findByIdAndUsuarioId(ultimo.id(),u.id).map(r->{receitas.delete(r);return true;}).orElse(false);
-        else apagou=transacoes.findByIdAndUsuarioId(ultimo.id(),u.id).map(t->{transacoes.delete(t);return true;}).orElse(false);
+        if(ultimo.receita()) apagou=receitas.findByIdAndUsuarioId(ultimo.id(),u.getId()).map(r->{receitas.delete(r);return true;}).orElse(false);
+        else apagou=transacoes.findByIdAndUsuarioId(ultimo.id(),u.getId()).map(t->{transacoes.delete(t);return true;}).orElse(false);
         telegram.enviar(chatId,apagou?"Último registro apagado.":"Esse registro já tinha sido apagado no app.");
     }
 
     private void registrar(long chatId,Usuario u,String texto) {
         LocalDate hoje=LocalDate.now(FUSO);
         GeminiClient.Lancamento l=null;
-        if(limitador.permitir("ia:"+u.id,30,Duration.ofHours(1))) {
+        if(limitador.permitir("ia:"+u.getId(),30,Duration.ofHours(1))) {
             try {
                 List<String> cats=new ArrayList<>(CATEGORIAS_DESPESA);
-                for(String c:transacoes.categoriasDesde(u.id,hoje.minusDays(90))) if(cats.size()<25 && cats.stream().noneMatch(x->x.equalsIgnoreCase(c))) cats.add(c);
+                for(String c:transacoes.categoriasDesde(u.getId(),hoje.minusDays(90))) if(cats.size()<25 && cats.stream().noneMatch(x->x.equalsIgnoreCase(c))) cats.add(c);
                 cats.addAll(CATEGORIAS_RECEITA);
                 l=gemini.interpretarLancamento(texto,hoje,cats);
             } catch(Exception e) { log.info("Telegram: IA indisponível, usando leitura simples; tipo={}",e.getClass().getSimpleName()); }
@@ -180,16 +182,18 @@ public class TelegramService {
         String descricao=limpar(l.descricao(),250,categoria);
         Long id;
         if(receita) {
-            Receita r=new Receita();r.usuarioId=u.id;r.valor=valor;r.data=data;r.descricao=descricao;r.categoria=categoria;
-            id=receitas.save(r).id;
+            Receita r=new Receita(u.getId());
+            r.atualizar(valor,data,descricao,categoria);
+            id=receitas.save(r).getId();
         } else {
-            Transacao t=new Transacao();t.usuarioId=u.id;t.valor=valor;t.data=data;t.descricao=descricao;t.categoria=categoria;
-            id=transacoes.save(t).id;
+            Transacao t=new Transacao(u.getId());
+            t.atualizar(valor,data,descricao,categoria);
+            id=transacoes.save(t).getId();
         }
         ultimos.put(chatId,new Registro(receita,id));
         telegram.enviar(chatId,(receita?"Receita registrada":"Despesa registrada")+"\n"
             +descricao+(descricao.equalsIgnoreCase(categoria)?"":" · "+categoria)+"\n"
-            +dinheiro(valor,u.moeda)+" · "+data.format(DATA_BR)+"\n\nSe estiver errado, envie /desfazer.");
+            +dinheiro(valor,u.getMoeda())+" · "+data.format(DATA_BR)+"\n\nSe estiver errado, envie /desfazer.");
     }
 
     static String limpar(String s,int max,String padrao) {

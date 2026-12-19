@@ -36,12 +36,16 @@ public class WalletController {
     }
     @PostMapping("/transacoes")
     public ResponseEntity<Transacao> criar(@AuthenticationPrincipal Jwt jwt,@Valid @RequestBody Dtos.Despesa input) {
-        Transacao t=new Transacao(); t.usuarioId=user(jwt); copy(t,input); transacoes.save(t);
-        return ResponseEntity.created(URI.create("/transacoes/"+t.id)).body(t);
+        Transacao t=new Transacao(user(jwt));
+        preencher(t,input);
+        transacoes.save(t);
+        return ResponseEntity.created(URI.create("/transacoes/"+t.getId())).body(t);
     }
     @PutMapping("/transacoes/{id}")
     public Transacao atualizar(@AuthenticationPrincipal Jwt jwt,@PathVariable Long id,@Valid @RequestBody Dtos.Despesa input) {
-        Transacao t=obter(jwt,id);copy(t,input);return transacoes.save(t);
+        Transacao t=obter(jwt,id);
+        preencher(t,input);
+        return transacoes.save(t);
     }
     @DeleteMapping("/transacoes/{id}") @ResponseStatus(HttpStatus.NO_CONTENT)
     public void remover(@AuthenticationPrincipal Jwt jwt,@PathVariable Long id) { transacoes.delete(obter(jwt,id)); }
@@ -53,22 +57,26 @@ public class WalletController {
     }
     @PostMapping("/metas")
     public ResponseEntity<MetaFinanceira> criarMeta(@AuthenticationPrincipal Jwt jwt,@Valid @RequestBody Dtos.Meta input) {
-        MetaFinanceira m=new MetaFinanceira();m.usuarioId=user(jwt);copy(m,input);metas.save(m);
-        return ResponseEntity.created(URI.create("/metas/"+m.id)).body(m);
+        MetaFinanceira m=new MetaFinanceira(user(jwt));
+        preencher(m,input);
+        metas.save(m);
+        return ResponseEntity.created(URI.create("/metas/"+m.getId())).body(m);
     }
     @PutMapping("/metas/{id}")
     public MetaFinanceira atualizarMeta(@AuthenticationPrincipal Jwt jwt,@PathVariable Long id,@Valid @RequestBody Dtos.Meta input) {
-        MetaFinanceira m=meta(jwt,id);copy(m,input);return metas.save(m);
+        MetaFinanceira m=meta(jwt,id);
+        preencher(m,input);
+        return metas.save(m);
     }
     @DeleteMapping("/metas/{id}") @ResponseStatus(HttpStatus.NO_CONTENT)
     public void removerMeta(@AuthenticationPrincipal Jwt jwt,@PathVariable Long id) { metas.delete(meta(jwt,id)); }
-    private void copy(Transacao t,Dtos.Despesa i) {
-        CambioService.Valores v=cambio.aplicar(t.usuarioId,i.valor(),i.moeda(),i.data());
-        t.valor=v.valor();t.moedaOriginal=v.moedaOriginal();t.valorOriginal=v.valorOriginal();t.cotacao=v.cotacao();
-        t.data=i.data();t.descricao=i.descricao().trim();t.categoria=i.categoria().trim();
+    /** Converte o valor para a moeda da conta (se veio em outra) e preenche o lançamento. Usado também por receitas. */
+    static void preencher(Lancamento l,Dtos.Despesa i,CambioService cambio) {
+        l.atualizar(cambio.aplicar(l.getUsuarioId(),i.valor(),i.moeda(),i.data()),i.data(),i.descricao(),i.categoria());
     }
-    private static void copy(MetaFinanceira m,Dtos.Meta i) {
-        m.titulo=i.titulo().trim();m.valorAlvo=i.valorAlvo();m.valorAtual=i.valorAtual();m.prazo=i.prazo();
+    private void preencher(Transacao t,Dtos.Despesa i) { preencher(t,i,cambio); }
+    private static void preencher(MetaFinanceira m,Dtos.Meta i) {
+        m.atualizar(i.titulo(),i.valorAlvo(),i.valorAtual(),i.prazo());
     }
     private static ResponseStatusException notFound() { return new ResponseStatusException(HttpStatus.NOT_FOUND,"Registro não encontrado."); }
 }

@@ -65,29 +65,29 @@ class TelegramIntegrationTest {
 
     @Test void conectaRegistraDespesaEDesfaz() throws Exception {
         String token=conectar("telegram-despesa@example.com",7001L);
-        Long id=usuarios.findByEmail("telegram-despesa@example.com").orElseThrow().id;
-        assertThat(usuarios.findById(id).orElseThrow().telegramChatId).isEqualTo(7001L);
+        Long id=usuarios.findByEmail("telegram-despesa@example.com").orElseThrow().getId();
+        assertThat(usuarios.findById(id).orElseThrow().getTelegramChatId()).isEqualTo(7001L);
         mvc.perform(get("/conta/telegram").header("Authorization",token)).andExpect(jsonPath("conectado").value(true));
         mensagem(7001L,"gastei 30 com cinema");
         var lista=transacoes.findByUsuarioIdAndDataGreaterThanEqualAndDataLessThanOrderByDataAscIdAsc(id,LocalDate.now().minusDays(3),LocalDate.now().plusDays(2));
         assertThat(lista).hasSize(1);
-        assertThat(lista.get(0).valor).isEqualByComparingTo("30.00");
-        assertThat(lista.get(0).descricao).isEqualTo("Cinema");
-        assertThat(lista.get(0).categoria).isEqualTo("Lazer");
+        assertThat(lista.get(0).getValor()).isEqualByComparingTo("30.00");
+        assertThat(lista.get(0).getDescricao()).isEqualTo("Cinema");
+        assertThat(lista.get(0).getCategoria()).isEqualTo("Lazer");
         verify(telegram,atLeastOnce()).enviar(eq(7001L),contains("Despesa registrada"));
         mensagem(7001L,"/desfazer");
-        assertThat(transacoes.findById(lista.get(0).id)).isEmpty();
+        assertThat(transacoes.findById(lista.get(0).getId())).isEmpty();
     }
 
     @Test void usaAIaQuandoDisponivelParaReceitas() throws Exception {
         conectar("telegram-receita@example.com",7002L);
-        Long id=usuarios.findByEmail("telegram-receita@example.com").orElseThrow().id;
+        Long id=usuarios.findByEmail("telegram-receita@example.com").orElseThrow().getId();
         doReturn(new GeminiClient.Lancamento("RECEITA",new BigDecimal("1500"),"Salário de dezembro","Salário",LocalDate.now().toString()))
             .when(gemini).interpretarLancamento(eq("caiu meu salário de 1500"),any(),anyList());
         mensagem(7002L,"caiu meu salário de 1500");
         var lista=receitas.findByUsuarioIdAndDataGreaterThanEqualAndDataLessThanOrderByDataAscIdAsc(id,LocalDate.now().minusDays(3),LocalDate.now().plusDays(2));
         assertThat(lista).hasSize(1);
-        assertThat(lista.get(0).categoria).isEqualTo("Salário");
+        assertThat(lista.get(0).getCategoria()).isEqualTo("Salário");
     }
 
     @Test void chatNaoConectadoNaoRegistraNada() throws Exception {
