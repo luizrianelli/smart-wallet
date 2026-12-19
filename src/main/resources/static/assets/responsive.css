@@ -95,7 +95,7 @@ button,a,input,select,textarea{-webkit-tap-highlight-color:transparent}
 
   /* Cabeçalho da página: seletor de mês e ação principal lado a lado */
   .page-heading h1{font-size:27px}
-  .page-actions{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:end;gap:10px;width:100%}
+  .page-actions{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);align-items:end;gap:10px;width:100%}.page-actions .month-picker input{padding-left:10px;padding-right:8px}.page-actions .primary{padding-left:10px;padding-right:10px;white-space:nowrap}
   .page-actions .month-picker{width:100%;min-width:0;font-size:11px}
   /* No iPhone o campo de mês ignora o alinhamento vertical: o texto é centrado com padding e line-height fixos */
   .page-actions .month-picker input{display:block;width:100%;min-width:0;max-width:100%;height:48px;margin-top:6px;
