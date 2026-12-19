@@ -27,7 +27,6 @@ html[data-theme="dark"] :is(input,select,textarea,.month-picker input,.search-la
   background:var(--d-surface2)!important;border-color:var(--d-border)!important;color:var(--d-text)!important}
 html[data-theme="dark"] :is(input,textarea)::placeholder{color:#6f8196}
 html[data-theme="dark"] :is(input,select,textarea):focus{border-color:var(--d-accent)!important;box-shadow:0 0 0 3px #5fd6b526!important}
-html[data-theme="dark"] input::-webkit-calendar-picker-indicator{filter:invert(.85)}
 
 /* Botões e chips */
 html[data-theme="dark"] :is(.secondary,.row-actions button,.close-dialog:not(.secondary),.chat-suggestions button,.category-option,.pill,.small-tag,
@@ -78,3 +77,6 @@ html[data-theme="dark"] .description-cell span:not(.description-category):not(.c
 html[data-theme="dark"] .amount-cell{color:inherit}
 html[data-theme="dark"] .menu-toggle span{background:#e3eaf3}
 html[data-theme="dark"] .currency-pick{background:var(--d-surface3)!important;border-color:var(--d-border)!important;color:var(--d-text)!important}
+/* Anel externo do gráfico de categorias: no claro é um contorno cinza-claro; no escuro some no fundo do painel. */
+html[data-theme="dark"] .category-chart{box-shadow:0 0 0 8px var(--d-surface2)!important}
+@media(max-width:680px){html[data-theme="dark"] .category-chart{box-shadow:0 0 0 6px var(--d-surface2)!important}}
