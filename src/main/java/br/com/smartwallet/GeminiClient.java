@@ -84,7 +84,7 @@ public class GeminiClient {
         } catch(ResponseStatusException e) { throw e;
         } catch(HttpTimeoutException e) {
             log.warn("Timeout ao chamar Gemini; modelo={}",model);
-            throw new ResponseStatusException(HttpStatus.GATEWAY_TIMEOUT,"Gemini excedeu o tempo limite. Tente novamente mais tarde.");
+            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,"A IA demorou para responder. Tente de novo em alguns instantes.");
         } catch(java.io.IOException e) {
             // JSON inválido também é IOException. Nunca registrar corpo, chave ou mensagem bruta.
             if(e instanceof com.fasterxml.jackson.core.JsonProcessingException) {
@@ -152,7 +152,7 @@ public class GeminiClient {
             if(answer==null||!answer.isTextual()||answer.asText().isBlank()||answer.asText().length()>6000)throw new IllegalStateException("Resposta inválida");
             return answer.asText().trim();
         }catch(ResponseStatusException e){throw e;
-        }catch(HttpTimeoutException e){throw new ResponseStatusException(HttpStatus.GATEWAY_TIMEOUT,"A IA demorou para responder. Tente novamente em instantes.");
+        }catch(HttpTimeoutException e){throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,"A IA demorou para responder. Tente de novo em alguns instantes.");
         }catch(InterruptedException e){Thread.currentThread().interrupt();throw new ResponseStatusException(HttpStatus.BAD_GATEWAY,"A conversa foi interrompida.");
         }catch(Exception e){log.warn("Falha no chat de consulta; modelo={}; tipo={}",model,e.getClass().getSimpleName());throw new ResponseStatusException(HttpStatus.BAD_GATEWAY,"Não foi possível obter uma resposta válida da IA.");}
     }
@@ -181,8 +181,11 @@ public class GeminiClient {
      * O timeout do HttpClient só cobre a espera pelo cabeçalho da resposta; se o corpo travar, a requisição
      * ficaria pendurada por minutos. Aqui cada envio respeita o prazo total e é cancelado ao estourar.
      */
+    /** Tempo máximo de cada modelo antes de tentar o próximo. */
+    Duration prazoPorModelo=Duration.ofSeconds(22);
+
     private HttpResponse<String> enviarComPrazo(HttpRequest request,long limite) throws java.io.IOException,InterruptedException {
-        long restante=limite-System.nanoTime();
+        long restante=Math.min(limite-System.nanoTime(),prazoPorModelo.toNanos());
         if(restante<=0) throw new HttpTimeoutException("Prazo total da IA esgotado");
         java.util.concurrent.Future<HttpResponse<String>> envio=CHAMADAS.submit(()->http.send(request,HttpResponse.BodyHandlers.ofString()));
         try { return envio.get(restante,java.util.concurrent.TimeUnit.NANOSECONDS);
@@ -208,7 +211,13 @@ public class GeminiClient {
             HttpRequest request=HttpRequest.newBuilder(URI.create("https://generativelanguage.googleapis.com/v1beta/models/"+candidato+":generateContent"))
                 .timeout(Duration.ofSeconds(45)).header("Content-Type","application/json").header("x-goog-api-key",key)
                 .POST(HttpRequest.BodyPublishers.ofString(corpo(payload,candidato))).build();
-            HttpResponse<String> response=enviarComPrazo(request,limite);
+            HttpResponse<String> response;
+            try { response=enviarComPrazo(request,limite);
+            } catch(HttpTimeoutException e) {
+                log.warn("Gemini {} não respondeu em {} ms; tentando o próximo",candidato,(System.nanoTime()-inicio)/1_000_000);
+                if(System.nanoTime()>=limite) throw e;
+                sobrecarga=true; continue;
+            }
             if(response.statusCode()==400 && usaNivelDeRaciocinio(candidato)) {
                 // Se o modelo não aceitar o nível de raciocínio, repete uma vez sem ele.
                 log.warn("Modelo {} recusou thinkingConfig; repetindo sem ele",candidato);
