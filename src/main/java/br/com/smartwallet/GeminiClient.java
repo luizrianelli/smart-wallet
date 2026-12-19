@@ -172,24 +172,52 @@ public class GeminiClient {
         return mapper.writeValueAsString(copia);
     }
 
+    /** Prazo total de uma pergunta à IA, somando modelos de reserva e repetições. */
+    Duration prazoTotal=Duration.ofSeconds(50);
+    private static final java.util.concurrent.ExecutorService CHAMADAS=java.util.concurrent.Executors.newCachedThreadPool(r->{
+        Thread t=new Thread(r,"gemini-http");t.setDaemon(true);return t;});
+
+    /**
+     * O timeout do HttpClient só cobre a espera pelo cabeçalho da resposta; se o corpo travar, a requisição
+     * ficaria pendurada por minutos. Aqui cada envio respeita o prazo total e é cancelado ao estourar.
+     */
+    private HttpResponse<String> enviarComPrazo(HttpRequest request,long limite) throws java.io.IOException,InterruptedException {
+        long restante=limite-System.nanoTime();
+        if(restante<=0) throw new HttpTimeoutException("Prazo total da IA esgotado");
+        java.util.concurrent.Future<HttpResponse<String>> envio=CHAMADAS.submit(()->http.send(request,HttpResponse.BodyHandlers.ofString()));
+        try { return envio.get(restante,java.util.concurrent.TimeUnit.NANOSECONDS);
+        } catch(java.util.concurrent.TimeoutException e) { envio.cancel(true); throw new HttpTimeoutException("Prazo total da IA esgotado");
+        } catch(InterruptedException e) { envio.cancel(true); throw e;
+        } catch(java.util.concurrent.ExecutionException e) {
+            Throwable causa=e.getCause();
+            if(causa instanceof java.io.IOException io) throw io;
+            if(causa instanceof InterruptedException ie) throw ie;
+            if(causa instanceof RuntimeException re) throw re;
+            throw new java.io.IOException(causa);
+        }
+    }
+
     private HttpResponse<String> enviar(Map<String,Object> payload) throws java.io.IOException,InterruptedException {
+        long limite=System.nanoTime()+prazoTotal.toNanos();
         String atual=model;
         List<String> ordem=new java.util.ArrayList<>();ordem.add(atual);
         for(String c:candidatos) if(!c.equals(atual)) ordem.add(c);
         int ultimo=404;
         for(String candidato:ordem) {
+            long inicio=System.nanoTime();
             HttpRequest request=HttpRequest.newBuilder(URI.create("https://generativelanguage.googleapis.com/v1beta/models/"+candidato+":generateContent"))
                 .timeout(Duration.ofSeconds(45)).header("Content-Type","application/json").header("x-goog-api-key",key)
                 .POST(HttpRequest.BodyPublishers.ofString(corpo(payload,candidato))).build();
-            HttpResponse<String> response=http.send(request,HttpResponse.BodyHandlers.ofString());
+            HttpResponse<String> response=enviarComPrazo(request,limite);
             if(response.statusCode()==400 && usaNivelDeRaciocinio(candidato)) {
                 // Se o modelo não aceitar o nível de raciocínio, repete uma vez sem ele.
                 log.warn("Modelo {} recusou thinkingConfig; repetindo sem ele",candidato);
-                response=http.send(HttpRequest.newBuilder(request.uri()).timeout(Duration.ofSeconds(45))
+                response=enviarComPrazo(HttpRequest.newBuilder(request.uri()).timeout(Duration.ofSeconds(45))
                     .header("Content-Type","application/json").header("x-goog-api-key",key)
-                    .POST(HttpRequest.BodyPublishers.ofString(mapper.writeValueAsString(payload))).build(),HttpResponse.BodyHandlers.ofString());
+                    .POST(HttpRequest.BodyPublishers.ofString(mapper.writeValueAsString(payload))).build(),limite);
             }
             ultimo=response.statusCode();
+            log.info("Gemini {} respondeu HTTP {} em {} ms",candidato,ultimo,(System.nanoTime()-inicio)/1_000_000);
             if(ultimo==200) {
                 if(!candidato.equals(model)) { log.warn("Modelo Gemini {} indisponível; usando {}",model,candidato); model=candidato; }
                 return response;

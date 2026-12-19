@@ -65,6 +65,17 @@ class GeminiClientTest {
         assertThatThrownBy(()->client.analisar("{}" )).isInstanceOfSatisfying(ResponseStatusException.class,e->
             assertThat(e.getStatusCode().value()).isEqualTo(504));
     }
+    @Test void cancelaQuandoARespostaTravaAlemDoPrazoTotal() throws Exception {
+        client.prazoTotal=java.time.Duration.ofMillis(400);
+        when(http.send(any(HttpRequest.class),org.mockito.ArgumentMatchers.<HttpResponse.BodyHandler<String>>any())).thenAnswer(inv->{
+            Thread.sleep(60_000);return null;});
+        long inicio=System.nanoTime();
+        assertThatThrownBy(()->client.analisar("{}")).isInstanceOfSatisfying(ResponseStatusException.class,e->
+            assertThat(e.getStatusCode().value()).isEqualTo(504));
+        assertThat((System.nanoTime()-inicio)/1_000_000).isLessThan(5_000);
+        assertThatThrownBy(()->client.conversar("{}","Oi")).isInstanceOfSatisfying(ResponseStatusException.class,e->
+            assertThat(e.getStatusCode().value()).isEqualTo(504));
+    }
     @Test void rejeitaJsonInvalido() throws Exception {
         response(200,"{invalid");
         assertThatThrownBy(()->client.analisar("{}")).isInstanceOfSatisfying(ResponseStatusException.class,e->
