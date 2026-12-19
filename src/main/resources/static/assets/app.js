@@ -277,9 +277,12 @@ function render() {
   $('balance-label').textContent=month<today().slice(0,7)?'Saldo ao fim do mês':'Saldo disponível';
   const completed=goals.length-active;$('stat-goals-note').textContent=completed?`${completed} meta(s) já alcançada(s)`:'Seu próximo objetivo começa aqui';
   renderCategories(cents); $('recent-expenses').replaceChildren(expenseTable([...expenses].sort((a,b)=>b.data.localeCompare(a.data)||b.id-a.id).slice(0,4),false));
-  renderCalendar();renderExpenseList(); renderIncomeList(); renderGoals(); $('generate-analysis').disabled=!loaded||expenses.length===0;
+  fitStats();renderCalendar();renderExpenseList(); renderIncomeList(); renderGoals(); $('generate-analysis').disabled=!loaded||expenses.length===0;
   if(view==='analysis'&&loaded&&!expenses.length)showMessage('analysis-status','Ainda não há despesas neste mês. Clique em Nova despesa para começar.');
 }
+// Valores grandes diminuem a fonte para caber numa linha, em vez de quebrar (ex.: R$ 11.110,65 no celular).
+function fitStats(){document.querySelectorAll('.stat-card strong').forEach(el=>{el.style.fontSize='';if(!el.clientWidth)return;let size=parseFloat(getComputedStyle(el).fontSize);while(el.scrollWidth>el.clientWidth&&size>12)el.style.fontSize=(size-=1)+'px';});}
+if(window.ResizeObserver)new ResizeObserver(()=>fitStats()).observe(document.querySelector('.stats-grid'));document.fonts?.ready.then(fitStats);
 function empty(title,description,buttonLabel,onClick) {
   const el=text('div','', 'empty-state');el.append(text('span','◎','empty-symbol'),text('h3',loaded?title:'Sua carteira está a caminho…'),text('p',loaded?description:'Estamos buscando seus registros.'));
   if(buttonLabel&&loaded){const button=text('button',buttonLabel,'text-button');button.type='button';button.addEventListener('click',onClick);el.append(button);}return el;
