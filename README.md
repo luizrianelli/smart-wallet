@@ -94,4 +94,4 @@ Os testes rodam no GitHub Actions a cada envio.
 
 ## Autor
 
-**Luiz Fernando Rianelli**, desenvolvedor Java backend.
+**Luiz Fernando Rianelli**, desenvolvedor Java backend · [GitHub](https://github.com/luizrianelli)
