@@ -97,6 +97,14 @@ class GeminiClientTest {
         assertThatThrownBy(()->client.conversar("{}","Oi")).isInstanceOfSatisfying(ResponseStatusException.class,e->
             assertThat(e.getStatusCode().value()).isEqualTo(503));
     }
+    @Test void mensagemDoTelegramNaoEsperaAIaLenta() throws Exception {
+        client.prazoLancamento=java.time.Duration.ofMillis(200);
+        when(http.send(any(HttpRequest.class),org.mockito.ArgumentMatchers.<HttpResponse.BodyHandler<String>>any())).thenAnswer(inv->{
+            Thread.sleep(60_000);return null;});
+        long inicio=System.nanoTime();
+        assertThatThrownBy(()->client.interpretarLancamento("uber 18",java.time.LocalDate.now(),java.util.List.of("Uber")));
+        assertThat((System.nanoTime()-inicio)/1_000_000).isLessThan(3_000);
+    }
     @Test void rejeitaJsonInvalido() throws Exception {
         response(200,"{invalid");
         assertThatThrownBy(()->client.analisar("{}")).isInstanceOfSatisfying(ResponseStatusException.class,e->

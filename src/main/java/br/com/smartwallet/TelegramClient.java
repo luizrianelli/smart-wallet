@@ -18,6 +18,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
 import org.springframework.context.event.EventListener;
+import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
 /**
@@ -31,6 +32,7 @@ public class TelegramClient {
     private final ObjectMapper mapper;
     private final HttpClient http=HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).build();
     private volatile String usuarioDoBot;
+    private volatile boolean webhookOk;
 
     public TelegramClient(@Value("${app.telegram.token:}") String token,@Value("${app.telegram.url-publica:}") String urlPublica,
             @Value("${app.jwt-secret}") String jwtSecret,ObjectMapper mapper) {
@@ -76,9 +78,7 @@ public class TelegramClient {
         if(!ativo()) { log.info("Telegram desligado (TELEGRAM_BOT_TOKEN não configurado)."); return; }
         if(urlPublica.isBlank()) { log.warn("Telegram: defina a URL pública (RENDER_EXTERNAL_URL ou APP_URL_PUBLICA) para registrar o webhook."); return; }
         try {
-            JsonNode r=chamar("setWebhook",Map.of("url",urlPublica+"/telegram/webhook","secret_token",segredo,
-                "allowed_updates",java.util.List.of("message"),"drop_pending_updates",false));
-            log.info("Webhook do Telegram registrado: {}",r.path("ok").asBoolean());
+            definirWebhook();
             chamar("setMyCommands",Map.of("commands",java.util.List.of(
                 Map.of("command","ajuda","description","Exemplos de mensagens"),
                 Map.of("command","saldo","description","Resumo do mês"),
@@ -88,12 +88,31 @@ public class TelegramClient {
         } catch(Exception e) { log.warn("Não foi possível registrar o webhook do Telegram; tipo={}",e.getClass().getSimpleName()); }
     }
 
+    /** Refaz o registro de tempos em tempos: se ele falhou ao iniciar ou se perdeu depois, o bot volta sozinho. */
+    @Scheduled(initialDelay=60_000,fixedDelay=600_000)
+    public void manterWebhook() {
+        if(!ativo() || urlPublica.isBlank()) return;
+        try { definirWebhook(); }
+        catch(Exception e) { webhookOk=false; log.warn("Webhook do Telegram indisponível; tipo={}",e.getClass().getSimpleName()); }
+    }
+
+    private void definirWebhook() throws Exception {
+        chamar("setWebhook",Map.of("url",urlPublica+"/telegram/webhook","secret_token",segredo,
+            "allowed_updates",java.util.List.of("message"),"drop_pending_updates",false));
+        if(!webhookOk) log.info("Webhook do Telegram registrado: true");
+        webhookOk=true;
+    }
+
     private JsonNode chamar(String metodo,Map<String,Object> corpo) throws Exception {
         HttpRequest req=HttpRequest.newBuilder(URI.create("https://api.telegram.org/bot"+token+"/"+metodo))
             .timeout(Duration.ofSeconds(15)).header("Content-Type","application/json")
             .POST(HttpRequest.BodyPublishers.ofString(mapper.writeValueAsString(corpo))).build();
         HttpResponse<String> res=http.send(req,HttpResponse.BodyHandlers.ofString());
-        if(res.statusCode()!=200) throw new IllegalStateException("Telegram HTTP "+res.statusCode());
+        // 401 = token revogado ou errado; 409/429 = conflito ou excesso de chamadas.
+        if(res.statusCode()!=200) {
+            log.warn("Telegram recusou {}: HTTP {}",metodo,res.statusCode());
+            throw new IllegalStateException("Telegram HTTP "+res.statusCode());
+        }
         return mapper.readTree(res.body());
     }
 }

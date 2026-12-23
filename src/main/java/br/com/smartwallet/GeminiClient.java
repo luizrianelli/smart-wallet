@@ -120,7 +120,7 @@ public class GeminiClient {
             "systemInstruction",Map.of("parts",List.of(Map.of("text",orientacao))),
             "contents",List.of(Map.of("role","user","parts",List.of(Map.of("text",texto)))),
             "generationConfig",Map.of("responseMimeType","application/json","responseSchema",schema,"temperature",0));
-        HttpResponse<String> response=enviar(body);
+        HttpResponse<String> response=enviar(body,prazoLancamento);
         JsonNode candidate=mapper.readTree(response.body()).path("candidates").path(0);
         StringBuilder output=new StringBuilder();
         for(JsonNode part:candidate.path("content").path("parts"))if(!part.path("thought").asBoolean(false))output.append(part.path("text").asText());
@@ -174,6 +174,8 @@ public class GeminiClient {
 
     /** Prazo total de uma pergunta à IA, somando modelos de reserva e repetições. */
     Duration prazoTotal=Duration.ofSeconds(50);
+    /** No Telegram a resposta precisa ser rápida: depois disso a leitura simples assume e o Telegram não reenvia a mensagem. */
+    Duration prazoLancamento=Duration.ofSeconds(8);
     private static final java.util.concurrent.ExecutorService CHAMADAS=java.util.concurrent.Executors.newCachedThreadPool(r->{
         Thread t=new Thread(r,"gemini-http");t.setDaemon(true);return t;});
 
@@ -200,8 +202,10 @@ public class GeminiClient {
         }
     }
 
-    private HttpResponse<String> enviar(Map<String,Object> payload) throws java.io.IOException,InterruptedException {
-        long limite=System.nanoTime()+prazoTotal.toNanos();
+    private HttpResponse<String> enviar(Map<String,Object> payload) throws java.io.IOException,InterruptedException { return enviar(payload,prazoTotal); }
+
+    private HttpResponse<String> enviar(Map<String,Object> payload,Duration prazo) throws java.io.IOException,InterruptedException {
+        long limite=System.nanoTime()+prazo.toNanos();
         String atual=model;
         List<String> ordem=new java.util.ArrayList<>();ordem.add(atual);
         for(String c:candidatos) if(!c.equals(atual)) ordem.add(c);
