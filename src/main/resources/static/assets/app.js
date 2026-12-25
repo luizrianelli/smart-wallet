@@ -610,7 +610,8 @@ if(session?.accessToken&&session.expiresAt>Date.now())enterWallet();else if(sess
 // ---------- Tema: interruptor claro/escuro; sem escolha salva, segue o aparelho ----------
 const THEME_KEY='smart-wallet:tema';
 const systemDark=()=>!!window.matchMedia?.('(prefers-color-scheme: dark)').matches;
-function savedTheme(){try{const t=localStorage.getItem(THEME_KEY);return t==='dark'||t==='light'?t:null;}catch{return null;}}
+let chosenTheme=null; // vale mesmo se o navegador bloquear o localStorage
+function savedTheme(){if(chosenTheme)return chosenTheme;try{const t=localStorage.getItem(THEME_KEY);return t==='dark'||t==='light'?t:null;}catch{return null;}}
 function applyTheme(){
   const dark=(savedTheme()||(systemDark()?'dark':'light'))==='dark';
   document.documentElement.setAttribute('data-theme',dark?'dark':'light');
@@ -618,12 +619,12 @@ function applyTheme(){
   document.querySelector('meta[name="theme-color"]')?.setAttribute('content',dark?'#0b1320':'#f3f6fa');
 }
 document.querySelectorAll('.theme-toggle').forEach(b=>b.addEventListener('click',()=>{
-  const dark=document.documentElement.getAttribute('data-theme')!=='dark';
-  try{ if((dark?'dark':'light')===(systemDark()?'dark':'light'))localStorage.removeItem(THEME_KEY);else localStorage.setItem(THEME_KEY,dark?'dark':'light'); }catch{}
+  chosenTheme=document.documentElement.getAttribute('data-theme')==='dark'?'light':'dark';
+  try{localStorage.setItem(THEME_KEY,chosenTheme);}catch{}
   applyTheme();
 }));
-// Quando o aparelho muda de tema, o app volta a acompanhá-lo.
-window.matchMedia?.('(prefers-color-scheme: dark)').addEventListener?.('change',()=>{try{localStorage.removeItem(THEME_KEY);}catch{}applyTheme();});
+// O aparelho só manda enquanto a pessoa não escolheu. (O iOS dispara este evento até ao minimizar o app.)
+window.matchMedia?.('(prefers-color-scheme: dark)').addEventListener?.('change',applyTheme);
 applyTheme();
 
 // ---------- Moeda da conta ----------
