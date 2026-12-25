@@ -251,3 +251,5 @@ button,a,input,select,textarea{-webkit-tap-highlight-color:transparent}
   -webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);font-size:13px;min-height:40px}
 
 .stat-card strong{white-space:nowrap;overflow-wrap:normal}
+/* Tema claro escolhido: impede o navegador do celular de escurecer a página por conta própria. */
+html[data-theme="light"]{color-scheme:only light}

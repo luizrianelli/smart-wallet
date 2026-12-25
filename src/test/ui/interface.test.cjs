@@ -13,6 +13,8 @@ async function run(){
   w.TextEncoder=TextEncoder;w.AbortController=AbortController;
   w.HTMLDialogElement.prototype.showModal=function(){this.open=true;};
   w.HTMLDialogElement.prototype.close=function(){this.open=false;};
+  const device={matches:true,listeners:[],addEventListener(_,f){this.listeners.push(f);},set(dark){this.matches=dark;this.listeners.forEach(f=>f());}};
+  w.matchMedia=()=>device;
   let expenses=[],goals=[],incomes=[],agenda=[],opening=0,calls=[],expired=false,failAnalysis=false,failChat=false;
   const amount=value=>new Intl.NumberFormat('pt-BR',{style:'currency',currency:'BRL'}).format(value);
   const cash=(id,value)=>assert.equal($(id).textContent.replace(/\s/g,''),amount(value).replace(/\s/g,''));
@@ -174,6 +176,11 @@ async function run(){
   assert.equal(JSON.parse(calls.find(c=>c.url==='/agenda/receitas').options.body).valor,'2500.00');assert.ok($('mini-calendar-grid').querySelector('.mini-dots .income'));
   doc.querySelector('[data-view="income"]').click();assert.ok($('income-summary').textContent.includes('1 a receber'));$('income-list').querySelector('button').click();assert.ok($('calendar-payment-title').textContent.includes('recebimento'));await submit('calendar-payment-form');cash('stat-balance',3500);assert.equal($('calendar-list').querySelectorAll('.calendar-account').length,1);
   console.log('PASS: atalhos dos cartões, acesso à IA, minicalendário com meses/dias, check na lista de despesas, receita mensal e confirmação de recebimento sem crédito antecipado');
+  const theme=()=>doc.documentElement.getAttribute('data-theme'),themeSwitch=doc.querySelector('.theme-toggle');
+  assert.equal(theme(),'dark');device.set(false);assert.equal(theme(),'light');device.set(true);assert.equal(theme(),'dark');
+  themeSwitch.click();assert.equal(theme(),'light');device.set(false);device.set(true);assert.equal(theme(),'light');assert.equal(w.localStorage.getItem('smart-wallet:tema'),'light');
+  themeSwitch.click();assert.equal(theme(),'dark');device.set(false);assert.equal(theme(),'dark');assert.equal(themeSwitch.getAttribute('aria-checked'),'true');
+  console.log('PASS: tema segue o aparelho até a pessoa escolher; depois a escolha prevalece');
   expired=true;click('retry-data');await flush();assert.equal($('auth-screen').hidden,false);assert.equal($('wallet-screen').hidden,true);assert.equal(w.sessionStorage.getItem('smart-wallet-session'),null);
   assert.ok($('auth-error').textContent.includes('Sua sessão terminou'));
   assert.equal($('chat-messages').children.length,0);
