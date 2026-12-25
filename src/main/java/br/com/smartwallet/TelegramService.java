@@ -228,17 +228,69 @@ public class TelegramService {
         }
         static String semAcento(String s) { return Normalizer.normalize(s,Normalizer.Form.NFD).replaceAll("\\p{M}","").toLowerCase(Locale.ROOT); }
 
-        static GeminiClient.Lancamento ler(String texto) {
+        private static final List<String> MESES=List.of("jan","fev","mar","abr","mai","jun","jul","ago","set","out","nov","dez");
+        private static final String MES="(jan(?:eiro)?|fev(?:ereiro)?|mar(?:co)?|abr(?:il)?|maio?|jun(?:ho)?|jul(?:ho)?|ago(?:sto)?|set(?:embro)?|out(?:ubro)?|nov(?:embro)?|dez(?:embro)?)";
+        private static final String ANO="(?:(?:\\s+de\\s+|\\s+|/)(20\\d{2}))?";
+        /** "22 de dezembro", "dia 22 dez 2026" | "22/12", "22/12/2026" | "dia 22". */
+        private static final List<Pattern> DATAS=List.of(
+            Pattern.compile("(?:\\b(?:no\\s+)?dia\\s+)?(?<![\\d,.])\\b(\\d{1,2})\\s+(?:de\\s+)?"+MES+"\\b"+ANO),
+            Pattern.compile("(?:\\b(?:no\\s+)?dia\\s+)?(?<![\\d,./])(\\d{1,2})/(\\d{1,2})(?:/(20\\d{2}|\\d{2}))?(?![\\d/])"),
+            Pattern.compile("\\b(?:no\\s+)?dia\\s+(\\d{1,2})(?![\\d/]|[.,]\\d)"));
+        /** Valor com indicação clara de dinheiro: "R$ 160", "160 reais", "valor 160", "12,50". */
+        private static final Pattern VALOR_MARCADO=Pattern.compile("(?:r\\$|\\bvalor(?:\\s+de)?)\\s*"+VALOR.pattern()+"|"+VALOR.pattern()+"\\s*(?:reais|real)\\b|(?<![\\d.,])(\\d[\\d.]*,\\d{2})(?!\\d)");
+
+        record Trecho(LocalDate data,int inicio,int fim) {}
+
+        /** Data escrita na mensagem; sem mês ou ano, usa a ocorrência mais recente que não esteja no futuro. */
+        static Trecho data(String base,LocalDate hoje) {
+            for(int i=0;i<DATAS.size();i++) {
+                Matcher m=DATAS.get(i).matcher(base);
+                while(m.find()) {
+                    int dia=Integer.parseInt(m.group(1));
+                    LocalDate d=null;
+                    if(i==2) {
+                        for(int k=0;k<3 && d==null;k++) {
+                            LocalDate c=montar(YearMonth.from(hoje).minusMonths(k),dia);
+                            if(c!=null && !c.isAfter(hoje)) d=c;
+                        }
+                    } else {
+                        int mes=i==0?MESES.indexOf(m.group(2).substring(0,3))+1:Integer.parseInt(m.group(2));
+                        if(mes<1 || mes>12) continue;
+                        if(m.group(3)!=null) {
+                            int ano=Integer.parseInt(m.group(3));
+                            d=montar(YearMonth.of(ano<100?2000+ano:ano,mes),dia);
+                        } else {
+                            d=montar(YearMonth.of(hoje.getYear(),mes),dia);
+                            if(d!=null && d.isAfter(hoje)) d=montar(YearMonth.of(hoje.getYear()-1,mes),dia);
+                        }
+                    }
+                    if(d!=null) return new Trecho(d,m.start(),m.end());
+                }
+            }
+            return null;
+        }
+        private static LocalDate montar(YearMonth mes,int dia) { return mes.isValidDay(dia)?mes.atDay(dia):null; }
+
+        static GeminiClient.Lancamento ler(String texto) { return ler(texto,LocalDate.now(FUSO)); }
+
+        static GeminiClient.Lancamento ler(String original,LocalDate hoje) {
+            String texto=Normalizer.normalize(original,Normalizer.Form.NFC);
+            Trecho dataEscrita=data(semAcento(texto),hoje);
+            // A data sai do texto antes de procurar o valor, para "dia 22" não virar R$ 22.
+            if(dataEscrita!=null) texto=texto.substring(0,dataEscrita.inicio())+" "+texto.substring(dataEscrita.fim());
+            else texto=texto.replaceAll("(?i)\\bdia\\s+\\d+(?![\\d/]|[.,]\\d)"," "); // dia que não existe (ex.: 45) também não é valor
             String base=semAcento(texto);
+            Matcher marcado=VALOR_MARCADO.matcher(base);
             Matcher m=VALOR.matcher(base);
-            if(!m.find()) return new GeminiClient.Lancamento("NENHUM",null,null,null,null);
+            boolean achou=marcado.find()?m.find(marcado.start(marcado.group(1)!=null?1:marcado.group(2)!=null?2:3)):m.find();
+            if(!achou) return new GeminiClient.Lancamento("NENHUM",null,null,null,null);
             String bruto=m.group(1);
             String normal=bruto.contains(",")?bruto.replace(".","").replace(",","."):(bruto.matches("\\d{1,3}(\\.\\d{3})+")?bruto.replace(".",""):bruto);
             BigDecimal valor;
             try { valor=new BigDecimal(normal); } catch(NumberFormatException e) { return new GeminiClient.Lancamento("NENHUM",null,null,null,null); }
             boolean receita=RECEITA.matcher(base).find();
             String resto=(texto.substring(0,m.start())+" "+texto.substring(m.end()))
-                .replaceAll("(?i)(r\\$|us\\$|€|\\$)|\\b(reais|real|euros?|dolares|dólares|dolar|dólar|gastei|paguei|comprei|recebi|ganhei|entrou|hoje|ontem|anteontem)\\b"," ")
+                .replaceAll("(?i)(r\\$|us\\$|€|\\$)|\\b(reais|real|euros?|dolares|dólares|dolar|dólar|gastei|valor|paguei|comprei|recebi|ganhei|entrou|hoje|ontem|anteontem)\\b"," ")
                 .replaceAll("(?i)^\\s*(com|no|na|em|de|do|da|pro|pra|para|o|a)\\s+"," ")
                 .replaceAll("\\s+"," ").trim();
             resto=resto.replaceAll("(?i)^(com|no|na|em|de|do|da|pro|pra|para)\\s+","").trim();
@@ -248,8 +300,7 @@ public class TelegramService {
             if(categoria==null) categoria=receita?"Outras receitas":"Outros";
             if(receita && (categoria.equals("Salário")||categoria.equals("Bônus"))) {} else if(receita) categoria="Outras receitas";
             String descricao=resto.isBlank()?categoria:resto;
-            LocalDate hoje=LocalDate.now(FUSO);
-            LocalDate data=base.contains("anteontem")?hoje.minusDays(2):base.contains("ontem")?hoje.minusDays(1):hoje;
+            LocalDate data=dataEscrita!=null?dataEscrita.data():base.contains("anteontem")?hoje.minusDays(2):base.contains("ontem")?hoje.minusDays(1):hoje;
             return new GeminiClient.Lancamento(receita?"RECEITA":"DESPESA",valor,descricao,categoria,data.toString());
         }
     }

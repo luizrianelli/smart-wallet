@@ -105,6 +105,33 @@ class TelegramIntegrationTest {
         assertThat(usuarios.findByTelegramChatId(7003L)).isEmpty();
     }
 
+    @org.junit.jupiter.params.ParameterizedTest @org.junit.jupiter.params.provider.CsvSource(delimiter='|',value={
+        "dia 22 160 compras|160|Compras|2026-12-22",
+        "dia 22 de dezembro valor 160|160|Outros|2026-12-22",
+        "22 de dezembro mercado 1.200,50|1200.50|Mercado|2026-12-22",
+        "160 compras no dia 22|160|Compras|2026-12-22",
+        "uber 18,50 22/12|18.50|Uber|2026-12-22",
+        "22/12/2025 cinema 40|40|Cinema|2025-12-22",
+        "dia 30 aluguel 900|900|Aluguel|2026-11-30",
+        "dia 31 aluguel 900|900|Aluguel|2026-10-31",
+        "3 de março farmácia 25|25|Farmácia|2026-03-03",
+        "2 pizzas 80 reais|80|2 pizzas|2026-12-25",
+        "dia 45 luz 80|80|Luz|2026-12-25",
+        "comprei 2 cafés 12,50|12.50|2 cafés|2026-12-25",
+        "ontem R$160|160|Outros|2026-12-24",
+        "ontem 200 reais|200|Outros|2026-12-24"})
+    void leituraSimplesSeparaDataDeValor(String texto,BigDecimal valor,String descricao,LocalDate data) {
+        var l=TelegramService.InterpretadorSimples.ler(texto,LocalDate.of(2026,12,25));
+        assertThat(l.tipo()).isEqualTo("DESPESA");
+        assertThat(l.valor()).isEqualByComparingTo(valor);
+        assertThat(TelegramService.limpar(l.descricao(),250,"")).isEqualTo(descricao);
+        assertThat(l.data()).isEqualTo(data.toString());
+    }
+    @Test void dataSemValorNaoViraDespesa() {
+        assertThat(TelegramService.InterpretadorSimples.ler("dia 22 de dezembro").tipo()).isEqualTo("NENHUM");
+        assertThat(TelegramService.InterpretadorSimples.ler("dia 45 luz").tipo()).isEqualTo("NENHUM");
+    }
+
     @Test void leituraSimplesEntendeFrasesComuns() {
         var a=TelegramService.InterpretadorSimples.ler("uber 18,50");
         assertThat(a.tipo()).isEqualTo("DESPESA");assertThat(a.valor()).isEqualByComparingTo("18.50");assertThat(a.categoria()).isEqualTo("Uber");
